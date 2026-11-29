@@ -48,3 +48,17 @@ export const testimonialSubmitLimiter = createRateLimiter(3, HOUR);
 // Every attempt (valid or not). Looser, just to slow down scripted probing.
 export const testimonialAttemptLimiter = createRateLimiter(20, HOUR);
 export const testimonialPhotoLimiter = createRateLimiter(5, HOUR);
+
+// Blog social limiters (per IP). The admin skips the comment limits.
+// Reactions: generous, a reader may toggle a few times, but blocks scripted
+// counter inflation.
+export const reactionLimiter = createRateLimiter(60, 10 * 60 * 1000);
+// New reaction rows, keyed `${ip}:${postId}`. WHY a second, tighter limit:
+// visitorId is client-chosen, so a script can rotate ids to add reactions.
+// This caps how far one IP can inflate one post's count; switching or
+// removing an existing reaction is not counted here.
+export const newReactionLimiter = createRateLimiter(10, HOUR);
+// Saved comments: counted only once a row is created.
+export const commentSubmitLimiter = createRateLimiter(10, HOUR);
+// Every comment attempt (valid or not), to slow down probing.
+export const commentAttemptLimiter = createRateLimiter(30, HOUR);

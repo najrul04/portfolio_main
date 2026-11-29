@@ -169,7 +169,7 @@ const Nav = () => {
              admin has its own floating pill there) is shown by nav.css ONLY
              at mobile widths. */}
          {onHome && (
-            <Link href="/blog" className="mobile_blog_link" title="Read the blog">
+            <Link href="/blog" className="mobile_blog_link" title="Read the blog" target="_blank" rel="noreferrer">
                <BiNews /> Blogs
             </Link>
          )}
@@ -244,6 +244,8 @@ const Nav = () => {
             <Link
                href="/blog"
                title="Blog"
+               target="_blank"
+               rel="noreferrer"
                className={pathname === '/blog' ? 'active' : ''}
             >
                <BiNews />

@@ -31,6 +31,7 @@
 
 /* Blog + admin */
 @import './blog.css';
+@import './blog-social.css';
 @import './admin.css';
 @import './login-form.css';
 @import './markdown-editor.css';

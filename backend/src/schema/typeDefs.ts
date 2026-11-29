@@ -24,6 +24,76 @@ export const typeDefs = `#graphql
     published: Boolean!
     createdAt: String!
     updatedAt: String!
+    # Total reactions (all types). Loaded with the post list, cheap on cards.
+    reactionCount: Int!
+    # Number of comments. Loaded with the post list, cheap on cards.
+    commentCount: Int!
+    # Per-type counts in fixed display order (one query per post: use on the
+    # single post page, not on lists).
+    reactionCounts: [ReactionCount!]!
+    # The given visitor's reaction on this post, or null.
+    myReaction(visitorId: String): ReactionType
+  }
+
+  # LinkedIn-style reactions.
+  enum ReactionType {
+    LIKE
+    LOVE
+    HAHA
+    INSIGHTFUL
+    CELEBRATE
+    WOW
+  }
+
+  type ReactionCount {
+    type: ReactionType!
+    count: Int!
+  }
+
+  # Reaction state of one post, as seen by one visitor.
+  type PostReactions {
+    postId: ID!
+    # Every type in fixed order (LIKE, LOVE, HAHA, INSIGHTFUL, CELEBRATE, WOW),
+    # zero counts included.
+    counts: [ReactionCount!]!
+    total: Int!
+    myReaction: ReactionType
+  }
+
+  # Public comment. Deliberately has NO email field.
+  type Comment {
+    id: ID!
+    postId: ID!
+    name: String!
+    # Plain text with line breaks. Render as text, never as HTML/markdown.
+    body: String!
+    # Posted by the blog author (valid admin token).
+    isAuthor: Boolean!
+    createdAt: String!
+  }
+
+  # Admin view of a comment, including the private email and its post.
+  type AdminComment {
+    id: ID!
+    postId: ID!
+    name: String!
+    email: String
+    body: String!
+    isAuthor: Boolean!
+    createdAt: String!
+    postTitle: String!
+    postSlug: String!
+    postPublished: Boolean!
+  }
+
+  input CommentInput {
+    postId: ID!
+    name: String!
+    body: String!
+    # Optional and private (admin only).
+    email: String
+    # Honeypot. Hidden in the form; any value means a bot (silently dropped).
+    website: String
   }
 
   type AuthPayload {
@@ -129,6 +199,13 @@ export const typeDefs = `#graphql
     approvedTestimonials: [PublicTestimonial!]!
     # Admin only — all submissions, optionally filtered by status.
     testimonials(status: TestimonialStatus): [Testimonial!]!
+    # Public — reaction counts of a published post plus the visitor's own
+    # reaction (visitorId: the browser's random UUID; invalid ids are ignored).
+    postReactions(postId: ID!, visitorId: String): PostReactions!
+    # Public — comments of a published post, oldest first (max 500).
+    comments(postId: ID!): [Comment!]!
+    # Admin only — newest comments across all posts (default 50, max 200).
+    adminComments(limit: Int): [AdminComment!]!
   }
 
   type Mutation {
@@ -147,5 +224,15 @@ export const typeDefs = `#graphql
     # Admin only — deletes every PENDING submission and its photo (spam
     # clean-up). Returns how many were deleted.
     deletePendingTestimonials: Int!
+    # Public — sets the visitor's reaction to type, or removes it when type is
+    # null. visitorId must be a UUID. Rate limited per IP, plus a tighter
+    # per-IP-per-post limit on new reactions.
+    react(postId: ID!, visitorId: String!, type: ReactionType): PostReactions!
+    # Public — posts a comment immediately (honeypot, per-IP limits, max 2
+    # links, name <= 80, body <= 2000). With an admin token it is marked as
+    # the author's and skips the rate limits.
+    addComment(input: CommentInput!): Comment!
+    # Admin only.
+    deleteComment(id: ID!): Boolean!
   }
 `;

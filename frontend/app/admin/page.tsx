@@ -10,6 +10,7 @@ import {
    AiOutlineLogout,
    AiOutlineEye,
    AiOutlineEyeInvisible,
+   AiOutlineImport,
 } from 'react-icons/ai';
 import { useAuth } from '@/lib/auth-context';
 import { ALL_POSTS, POST_BY_ID } from '@/lib/graphql/queries';
@@ -25,6 +26,8 @@ import PostForm, {
    type PostFormValues,
 } from '@/components/blog/PostForm';
 import TestimonialsPanel from '@/components/admin/TestimonialsPanel';
+import CommentsPanel from '@/components/admin/CommentsPanel';
+import LinkedInImportPanel from '@/components/admin/LinkedInImportPanel';
 
 interface AdminPost {
    id: string;
@@ -55,7 +58,13 @@ const formatDate = (iso: string): string =>
 
 // Three-mode container: list | new | edit. Same pattern as the old Blog.jsx,
 // but now backed by GraphQL mutations and gated by auth.
-type AdminSection = 'posts' | 'testimonials';
+type AdminSection = 'posts' | 'comments' | 'testimonials';
+
+const SECTIONS: { id: AdminSection; label: string; heading: string }[] = [
+   { id: 'posts', label: 'Posts', heading: 'Manage Posts' },
+   { id: 'comments', label: 'Comments', heading: 'Manage Comments' },
+   { id: 'testimonials', label: 'Testimonials', heading: 'Manage Testimonials' },
+];
 
 const Admin = () => {
    const { isAuthenticated, email, logout } = useAuth();
@@ -82,26 +91,22 @@ const Admin = () => {
          <div className="admin_container">
             <AdminHeader email={email} onLogout={logout} section={section} />
             <div className="admin_tabs" role="tablist" aria-label="Admin sections">
-               <button
-                  type="button"
-                  role="tab"
-                  aria-selected={section === 'posts'}
-                  className={`admin_tab ${section === 'posts' ? 'active' : ''}`}
-                  onClick={() => setSection('posts')}
-               >
-                  Posts
-               </button>
-               <button
-                  type="button"
-                  role="tab"
-                  aria-selected={section === 'testimonials'}
-                  className={`admin_tab ${section === 'testimonials' ? 'active' : ''}`}
-                  onClick={() => setSection('testimonials')}
-               >
-                  Testimonials
-               </button>
+               {SECTIONS.map(({ id, label }) => (
+                  <button
+                     key={id}
+                     type="button"
+                     role="tab"
+                     aria-selected={section === id}
+                     className={`admin_tab ${section === id ? 'active' : ''}`}
+                     onClick={() => setSection(id)}
+                  >
+                     {label}
+                  </button>
+               ))}
             </div>
-            {section === 'posts' ? <AdminPanel /> : <TestimonialsPanel />}
+            {section === 'posts' && <AdminPanel />}
+            {section === 'comments' && <CommentsPanel />}
+            {section === 'testimonials' && <TestimonialsPanel />}
          </div>
       </section>
    );
@@ -117,7 +122,7 @@ const AdminHeader = ({ email, onLogout, section }: AdminHeaderProps) => (
    <header className="admin_header">
       <div>
          <h5>Admin</h5>
-         <h2>{section === 'posts' ? 'Manage Posts' : 'Manage Testimonials'}</h2>
+         <h2>{SECTIONS.find((s) => s.id === section)?.heading}</h2>
       </div>
       <div className="admin_header_right">
          <span className="admin_email" title={email ?? undefined}>
@@ -136,6 +141,7 @@ type StatusFilter = 'all' | 'published' | 'draft';
 const AdminPanel = () => {
    const [mode, setMode] = useState<AdminMode>('list');
    const [editingId, setEditingId] = useState<string | null>(null);
+   const [showImport, setShowImport] = useState(false);
 
    // List filters — client-side. WHY: the admin list is small (all posts are
    // already fetched for the table), so filtering in the browser is instant
@@ -298,10 +304,26 @@ const AdminPanel = () => {
                   </select>
                </span>
             </div>
-            <button className="btn btn-primary admin_action_btn" onClick={() => setMode('new')}>
-               <AiOutlinePlus /> New post
-            </button>
+            <div className="admin_toolbar_end">
+               <button
+                  className="btn admin_action_btn"
+                  onClick={() => setShowImport((v) => !v)}
+                  aria-expanded={showImport}
+               >
+                  <AiOutlineImport /> Import from LinkedIn
+               </button>
+               <button className="btn btn-primary admin_action_btn" onClick={() => setMode('new')}>
+                  <AiOutlinePlus /> New post
+               </button>
+            </div>
          </div>
+
+         {showImport && (
+            <LinkedInImportPanel
+               onImported={() => void refetchList()}
+               onClose={() => setShowImport(false)}
+            />
+         )}
 
          {listLoading && <p className="text-light">Loading posts…</p>}
          {listError && (

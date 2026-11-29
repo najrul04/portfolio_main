@@ -14,6 +14,7 @@ import { prisma } from './lib/prisma';
 import { getUserFromRequest } from './middleware/auth.middleware';
 import imagesRouter from './routes/images';
 import testimonialPhotosRouter from './routes/testimonialPhotos';
+import linkedinImportRouter from './routes/linkedinImport';
 import type { GraphQLContext } from './context';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -66,6 +67,11 @@ const start = async () => {
    app.use(
       cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }),
       testimonialPhotosRouter
+   );
+   // Admin-only LinkedIn export import (multipart ZIP or Shares.csv, 50MB).
+   app.use(
+      cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }),
+      linkedinImportRouter
    );
 
    // Liveness probe — useful for Docker/Render/etc. health checks.

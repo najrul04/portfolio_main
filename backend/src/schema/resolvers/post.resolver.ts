@@ -2,6 +2,7 @@ import { GraphQLError } from 'graphql';
 import type { Post } from '@prisma/client';
 import type { GraphQLContext } from '../../context';
 import { requireAuth } from '../../lib/requireAuth';
+import { normalizeTags } from '../../lib/tags';
 
 interface PostInput {
    title: string;
@@ -17,24 +18,17 @@ interface PostInput {
 // Prisma's DateTime fields serialize as Date objects. GraphQL's String scalar
 // can't accept Date directly — we ISO-stringify on the way out.
 // Why centralize: every Post returned needs this; missing one would crash the resolver.
-const serializePost = (post: Post) => ({
+// Generic so extra loaded data (the `_count` include) passes through to the
+// field resolvers in social.resolver.ts.
+const serializePost = <T extends Post>(post: T) => ({
    ...post,
    createdAt: post.createdAt.toISOString(),
    updatedAt: post.updatedAt.toISOString(),
 });
 
-// Normalizes tag input regardless of how the author typed it: splits every
-// element on commas AND whitespace, strips leading '#', drops empties, dedupes.
-// WHY here (not just the form): the DB must never store '#A #B' as one tag
-// again, no matter which client sends it. The migration
-// 20260705120000 repaired historical rows the same way.
-const normalizeTags = (tags: string[]): string[] => {
-   const clean = tags
-      .flatMap((t) => t.split(/[,\s]+/))
-      .map((t) => t.replace(/^#+/, '').trim())
-      .filter(Boolean);
-   return [...new Set(clean)];
-};
+// Comment + reaction totals loaded in the same query as the posts.
+// WHY: the list cards show both counts; a per-row count query would be N+1.
+const withCounts = { _count: { select: { reactions: true, comments: true } } } as const;
 
 // Pulls the first markdown image URL out of a post body.
 // Why regex (not a markdown parser): we only need the first `![alt](url)` token
@@ -94,6 +88,7 @@ export const postResolvers = {
             ctx.prisma.post.findMany({
                where,
                orderBy: { createdAt: 'desc' },
+               include: withCounts,
                skip,
                take: perPage,
             }),
@@ -126,7 +121,7 @@ export const postResolvers = {
       },
 
       post: async (_: unknown, { slug }: { slug: string }, ctx: GraphQLContext) => {
-         const post = await ctx.prisma.post.findUnique({ where: { slug } });
+         const post = await ctx.prisma.post.findUnique({ where: { slug }, include: withCounts });
          // Public endpoint — drafts return null, same as missing posts (don't leak existence).
          if (!post || !post.published) return null;
          return serializePost(post);
@@ -134,13 +129,16 @@ export const postResolvers = {
 
       allPosts: async (_: unknown, __: unknown, ctx: GraphQLContext) => {
          requireAuth(ctx);
-         const posts = await ctx.prisma.post.findMany({ orderBy: { createdAt: 'desc' } });
+         const posts = await ctx.prisma.post.findMany({
+            orderBy: { createdAt: 'desc' },
+            include: withCounts,
+         });
          return posts.map(serializePost);
       },
 
       postById: async (_: unknown, { id }: { id: string }, ctx: GraphQLContext) => {
          requireAuth(ctx);
-         const post = await ctx.prisma.post.findUnique({ where: { id } });
+         const post = await ctx.prisma.post.findUnique({ where: { id }, include: withCounts });
          return post ? serializePost(post) : null;
       },
    },

@@ -89,3 +89,40 @@ export const DELETE_PENDING_TESTIMONIALS = gql`
       deletePendingTestimonials
    }
 `;
+
+// Public — toggle / switch this visitor's reaction. Returns the full new state.
+export const REACT = gql`
+   mutation React($postId: ID!, $visitorId: String!, $type: ReactionType) {
+      react(postId: $postId, visitorId: $visitorId, type: $type) {
+         postId
+         counts {
+            type
+            count
+         }
+         total
+         myReaction
+      }
+   }
+`;
+
+// Public — post a comment (visible immediately). With an admin token the
+// comment is marked as the author's.
+export const ADD_COMMENT = gql`
+   mutation AddComment($input: CommentInput!) {
+      addComment(input: $input) {
+         id
+         postId
+         name
+         body
+         isAuthor
+         createdAt
+      }
+   }
+`;
+
+// Admin — delete any comment.
+export const DELETE_COMMENT = gql`
+   mutation DeleteComment($id: ID!) {
+      deleteComment(id: $id)
+   }
+`;

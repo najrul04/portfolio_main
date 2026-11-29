@@ -749,6 +749,7 @@
 
 .post_footer_share_btns {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }

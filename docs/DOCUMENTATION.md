@@ -118,6 +118,20 @@ backend/
     `photoImageId` (points at an `Image` row named `testimonial-photo.*`),
     `status` enum `PENDING | APPROVED | REJECTED`, `approvedAt`. Indexed on
     `[status, createdAt]`. Migration `20261129120000_add_testimonials`.
+- **Blog social (reactions, comments, LinkedIn import):** models `PostReaction`
+  (unique per `postId` + `visitorId`, enum `ReactionType` LIKE/LOVE/HAHA/
+  INSIGHTFUL/CELEBRATE/WOW) and `Comment` (name, optional private email, body,
+  `isAuthor`), both cascade-deleted with their Post. Migration
+  `20261130120000_blog_social`. `Post` gains `reactionCount`/`commentCount`
+  (loaded with the post query, no N+1), `reactionCounts`, `myReaction(visitorId)`.
+  Public: `postReactions`, `comments`, `react(postId, visitorId, type)` (type null =
+  remove; sets end state so double clicks can't undo each other), `addComment`
+  (honeypot `website`, max 2 links, 2-2000 chars; an admin JWT marks it Author).
+  Admin: `adminComments`, `deleteComment`. Limits in `rateLimit.ts`. LinkedIn backup:
+  admin REST `POST /admin/linkedin-import` (multipart `file` = export ZIP or
+  `Shares.csv`, `publish`, `dryRun`), parsed with hand-written `lib/csv.ts` +
+  `lib/zip.ts` (Node zlib, zip-bomb cap, no ZIP64); `lib/linkedinImport.ts` dedupes
+  by LinkedIn post id in `sourceUrl`, numbers new posts by date, one `createMany`.
 - **Testimonial submissions:** public `submitTestimonial` mutation +
   public `POST /testimonial-photos` (multipart field `photo`, 2MB, JPEG/PNG/WebP
   checked by magic bytes, returns `{ id }`). Public `approvedTestimonials`
@@ -184,6 +198,13 @@ backend/
   Until najrul.com is verified in Resend, sender must stay
   `onboarding@resend.dev` and Resend only delivers to the account owner's own
   email — sign up with the inbox that should receive the messages.
+- **Blog post page:** `components/blog/PostReactions.tsx` (anonymous visitor id
+  from `lib/visitorId.ts`, optimistic, one request in flight), `ShareBar.tsx` (copy
+  link, LinkedIn, X, WhatsApp, Facebook, native share), `PostComments.tsx`. Blog
+  list cards show reaction + comment counts. `/admin` gains "Import from LinkedIn"
+  (`components/admin/LinkedInImportPanel.tsx`: preview via dry run, flags possible
+  duplicates, then import) and a Comments tab (`CommentsPanel.tsx`). The dock's
+  Blog link opens in a new tab.
 - **Testimonials:** `components/sections/Testimonials.tsx` merges the static
   `testimonialData` with `approvedTestimonials` from the backend (falls back to
   static only if the backend is down), shows the total count, and a "+" button
@@ -281,6 +302,11 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-11-30** — **Blog social upgrade** (branch `56-blog-social`): reactions (6 LinkedIn-style),
+  comments shown instantly with spam limits, share bar, counts on list cards, admin Comments tab,
+  and LinkedIn export import so LinkedIn posts are backed up on the site (LinkedIn's API does not
+  allow reading personal posts). Migration applied to Neon 2026-11-30. Dock Blog link opens in a new tab.
 
 - **2026-11-29** — **Visitor testimonials with admin approval** (branch `55-testimonial-submit`).
   "+" button and form on the Testimonials section (name, designation, country, email, optional

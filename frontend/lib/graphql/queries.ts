@@ -26,6 +26,11 @@ export const POSTS = gql`
             content
             tags
             createdAt
+            # Counts only: both come from the posts query itself (no N+1).
+            # Never add reactionCounts / myReaction here, they cost one query
+            # per post.
+            reactionCount
+            commentCount
          }
          total
          page
@@ -133,6 +138,56 @@ export const TESTIMONIALS = gql`
          approvedAt
          createdAt
          updatedAt
+      }
+   }
+`;
+
+// Public — reaction counts of one post plus this visitor's own reaction.
+// WHY a separate query (not fields on POST_BY_SLUG): the visitor id only
+// exists in the browser's localStorage, so it is fetched after mount.
+export const POST_REACTIONS = gql`
+   query PostReactions($postId: ID!, $visitorId: String) {
+      postReactions(postId: $postId, visitorId: $visitorId) {
+         postId
+         counts {
+            type
+            count
+         }
+         total
+         myReaction
+      }
+   }
+`;
+
+// Public — comments of a published post, oldest first. No email field.
+export const COMMENTS = gql`
+   query Comments($postId: ID!) {
+      comments(postId: $postId) {
+         id
+         postId
+         name
+         body
+         isAuthor
+         createdAt
+      }
+   }
+`;
+
+// Admin — newest comments across all posts, with the private email and the
+// post they belong to. Requires auth header.
+export const ADMIN_COMMENTS = gql`
+   query AdminComments($limit: Int) {
+      adminComments(limit: $limit) {
+         id
+         postId
+         name
+         email
+         body
+         isAuthor
+         createdAt
+         postTitle
+         postSlug
+         postPublished
       }
    }
 `;
