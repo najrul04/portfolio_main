@@ -1,97 +1,133 @@
+/* Dark two-row footer. The bright full-width gradient it replaced was the
+   loudest block on the page; now it's the dark background with a purple top
+   line and a soft glow, and the gradient stays reserved for buttons/headings. */
 footer {
-  background: var(--color-primary-linear);
-  padding: 3rem 0;
-  text-align: center;
-  font-size: 0.9rem;
+  position: relative;
+  overflow: hidden;
   margin-top: 5rem;
-  overflow-x: hidden;
+  background: var(--color-bg-secondary);
+  border-top: 1px solid rgba(var(--color-accent-rgb), 0.35);
+  font-size: 0.9rem;
 }
 
-footer a {
-  color: rgb(255, 255, 255);
+footer::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 15%;
+  right: 15%;
+  height: 120px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(var(--color-accent-rgb), 0.22), transparent 70%);
+  pointer-events: none;
+}
+
+.footer_top,
+.footer_bottom {
+  position: relative;
+  width: var(--container-width-lg);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.footer_top {
+  gap: 1.5rem 2rem;
+  padding: 2.6rem 0 1.8rem;
 }
 
 .footer_logo {
-  font-size: 2rem;
-  font-weight: 500;
-  margin-bottom: 2rem;
-  display: inline-block;
+  color: var(--color-text-primary);
+  font-size: 1.35rem;
+  font-weight: 600;
 }
 
-.permalinks {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2rem;
-  margin: 0 auto 3rem;
+.footer_logo:hover {
+  color: var(--color-accent);
+}
+
+.footer_tagline {
+  margin: 0.15rem 0 0.7rem;
+  color: var(--color-text-muted);
+  font-weight: 300;
+}
+
+.footer_status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-success);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.footer_status::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 15%, transparent);
 }
 
 .footer_socials {
   display: flex;
-  justify-content: center;
-  gap: 1rem;
-  margin-bottom: 2rem;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
-/* .footer_socials div {
-  padding: 10px;
-} */
-
 .footer_socials a {
-  background: var(--color-bg);
-  color: var(--color-white);
-  padding: 0.8rem;
-  border-radius: 0.7rem;
-  display: flex;
-  border: 1px solid transparent;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.65rem;
+  border: 1px solid var(--color-border-strong);
+  color: var(--color-text-muted);
+  font-size: 1.05rem;
 }
 
 .footer_socials a:hover {
-  background: transparent;
-  color: var(--color-bg);
-  border-color: var(--color-bg);
+  color: var(--color-accent);
+  border-color: rgba(var(--color-accent-rgb), 0.6);
+  background: var(--color-accent-soft);
 }
 
-.footer_copyright {
-  margin-bottom: 4rem;
-  color: rgb(255, 255, 255);
+/* Thin divider between the two rows, same width as the content. */
+.footer_bottom {
+  gap: 0.6rem 1.5rem;
+  /* Bottom room so the fixed floating nav (nav.css, bottom: 2rem) never sits
+     on top of the copyright row. */
+  padding: 1.1rem 0 7rem;
+  color: var(--color-text-subtle);
+  font-size: 0.8rem;
+  border-top: 1px solid var(--color-border);
 }
 
-.personal_links{
-  display: flex;
-  flex-direction: row;
-  gap: 1rem;
-  justify-content: center;
-  padding: 1rem 0;
-}
-.personal_links > a > img{
-  height: 3rem;
-  opacity: 70%;
-  background: #ffffff;
-  border-radius: 10%;
-  padding: 3px;
-}
-.personal_links > a > img:hover{
-  box-shadow: 2px 2px 2px 2px #000;
-  transition: height 2s;
-}
-
-/* ==================== Media Queries (Small Devices) ======================= */
+/* ==================== Media Queries ======================= */
 
 /* match the global section gap at this breakpoint (globals.css) */
 @media screen and (max-width: 1024px) {
   footer {
     margin-top: 4.5rem;
   }
+
+  .footer_top,
+  .footer_bottom {
+    width: var(--container-width-md);
+  }
 }
 
 @media screen and (max-width: 600px) {
-  .permalinks {
-    flex-direction: column;
-    gap: 1.5rem;
+  .footer_top,
+  .footer_bottom {
+    width: var(--container-width-sm);
   }
 
-  .footer_socials {
-    margin-bottom: 2.6rem;
+  .footer_top {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }

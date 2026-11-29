@@ -2,11 +2,59 @@
 
 import AOS from 'aos';
 import 'aos/dist/aos.css'; // You can also use <link> for styles
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { BsMessenger, BsWhatsapp } from 'react-icons/bs';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { BsWhatsapp } from 'react-icons/bs';
+import { FaLinkedinIn } from 'react-icons/fa';
+import { FiArrowRight, FiCalendar } from 'react-icons/fi';
 import { GrMail } from 'react-icons/gr';
 import { useInView } from 'react-intersection-observer';
 
+const EMAIL = 'nazrul2517@gmail.com';
+
+// Google Calendar booking page for a 20-minute intro call. Empty = the
+// "Intro call" row is hidden.
+const BOOKING_URL = 'https://calendar.app.google/qyfUBkS9dKJc3aaW6';
+
+interface Channel {
+   label: string;
+   value: string;
+   href: string;
+   icon: ReactNode;
+   external: boolean;
+}
+
+// Direct contact options in the card's side panel (Messenger dropped).
+const CHANNELS: Channel[] = [
+   { label: 'Email', value: EMAIL, href: `mailto:${EMAIL}`, icon: <GrMail />, external: false },
+   {
+      label: 'LinkedIn',
+      value: 'in/najrul1704',
+      href: 'https://www.linkedin.com/in/najrul1704/',
+      icon: <FaLinkedinIn />,
+      external: true,
+   },
+   ...(BOOKING_URL
+      ? [
+           {
+              label: 'Intro call',
+              value: 'Book 20 minutes',
+              href: BOOKING_URL,
+              icon: <FiCalendar />,
+              external: true,
+           },
+        ]
+      : []),
+   {
+      label: 'WhatsApp',
+      value: '+880 1845-393505',
+      href: 'https://api.whatsapp.com/send?phone=8801845393505',
+      icon: <BsWhatsapp />,
+      external: true,
+   },
+];
+
+// One card: a purple-tinted side panel (pitch + contact options) and the form
+// side by side, so the section reads as one object instead of two columns.
 const Contact = () => {
    useEffect(() => {
       AOS.init({
@@ -58,45 +106,48 @@ const Contact = () => {
          <h5>Get In Touch</h5>
          <h2>Contact Me</h2>
 
-         <div data-aos="zoom-out" className="container contact_container">
-            <div className="contact_options">
-               <article className="contact_option">
-                  <GrMail className="contact_option_icon" />
-                  <h4>Email</h4>
-                  <h5>nazrul2517@gmail.com</h5>
-                  <a href="mailto:nazrul2517@gmail.com" target="_blank" rel="noreferrer">
-                     Send a Mail
-                  </a>
-               </article>
+         <div data-aos="zoom-out" className="container contact_card">
+            <div className="contact_side">
+               <span className="contact_availability">Open to remote roles</span>
+               <h3>Let&apos;s build your next LLM feature.</h3>
+               <p>
+                  Based in Bangladesh, working remotely with teams across Europe. Send a message or
+                  reach me directly.
+               </p>
 
-               <article className="contact_option">
-                  <BsMessenger className="contact_option_icon" />
-                  <h4>Messenger</h4>
-                  <h5>MD Najrul Islam Sumon</h5>
-                  <a href="https://m.me/nazrul2517/" target="_blank" rel="noreferrer">
-                     Send a Message
-                  </a>
-               </article>
-
-               <article className="contact_option">
-                  <BsWhatsapp className="contact_option_icon" />
-                  <h4>WhatsApp</h4>
-                  <h5>01845393505</h5>
-                  <a
-                     href="https://api.whatsapp.com/send?phone=8801845393505"
-                     target="_blank"
-                     rel="noreferrer"
-                  >
-                     Send a Message
-                  </a>
-               </article>
+               <div className="contact_channels">
+                  {CHANNELS.map((c) => (
+                     <a
+                        key={c.label}
+                        href={c.href}
+                        className="contact_channel"
+                        {...(c.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                     >
+                        <span className="contact_channel_icon">{c.icon}</span>
+                        <span className="contact_channel_text">
+                           <small>{c.label}</small>
+                           <span>{c.value}</span>
+                        </span>
+                     </a>
+                  ))}
+               </div>
             </div>
 
-            {/* =================== End of Contact Option ====================== */}
-
-            <form ref={form} onSubmit={sendEmail}>
-               <input type="text" name="name" placeholder="Your Full name" required />
-               <input type="email" name="email" placeholder="Your Email" required />
+            <form ref={form} onSubmit={sendEmail} className="contact_form">
+               <div className="contact_field">
+                  <label htmlFor="contact-name">Name</label>
+                  <input id="contact-name" type="text" name="name" placeholder="Jane Doe" required />
+               </div>
+               <div className="contact_field">
+                  <label htmlFor="contact-email">Work email</label>
+                  <input
+                     id="contact-email"
+                     type="email"
+                     name="email"
+                     placeholder="jane@company.com"
+                     required
+                  />
+               </div>
                {/* WHY: honeypot — hidden from humans, bots fill it and get silently dropped */}
                <input
                   type="text"
@@ -106,10 +157,21 @@ const Contact = () => {
                   aria-hidden="true"
                   className="contact_honeypot"
                />
-               <textarea name="message" rows={7} placeholder="Your Message" required></textarea>
-               <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>
-                  {status === 'sending' ? 'Sending...' : 'Send Message'}
-               </button>
+               <div className="contact_field">
+                  <label htmlFor="contact-message">Message</label>
+                  <textarea
+                     id="contact-message"
+                     name="message"
+                     rows={6}
+                     placeholder="The role, the team, and what you're building."
+                     required
+                  ></textarea>
+               </div>
+               <div>
+                  <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>
+                     {status === 'sending' ? 'Sending...' : 'Send message'} <FiArrowRight />
+                  </button>
+               </div>
                {status === 'success' && (
                   <p className="contact_status contact_status_success" role="status">
                      Message sent. Thank you, I will get back to you soon.
@@ -118,7 +180,7 @@ const Contact = () => {
                {status === 'error' && (
                   <p className="contact_status contact_status_error" role="status">
                      Something went wrong and your message was not sent. Please email me directly
-                     at nazrul2517@gmail.com.
+                     at {EMAIL}.
                   </p>
                )}
             </form>

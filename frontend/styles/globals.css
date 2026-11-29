@@ -129,6 +129,7 @@
    /* Shared layout + button classes used across many ported sections. */
    .container {
       width: var(--container-width-lg);
+      max-width: var(--container-max);
       margin: 0 auto;
    }
 
@@ -216,6 +217,25 @@
 .is-tilting > .tilt_glare,
 .is-tilting > div > .tilt_glare {
    opacity: 1;
+}
+
+/* GlassTilt wrapper (components/ui/GlassTilt.tsx): small cards and the About
+   photo. Slow ease back when the cursor leaves, fast follow while hovered,
+   and the same purple glow as the project/testimonial cards. */
+.glass_tilt {
+   position: relative;
+   will-change: transform;
+   transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.3s ease,
+      box-shadow 0.3s ease, background 0.3s ease;
+}
+
+.glass_tilt.is-tilting {
+   transition: transform 0.12s ease-out, border-color 0.3s ease, box-shadow 0.3s ease,
+      background 0.3s ease;
+}
+
+.glass_tilt:hover {
+   box-shadow: 0 22px 48px -22px rgba(var(--color-accent-rgb), 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {

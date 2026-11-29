@@ -691,7 +691,7 @@ const portfolio: PortfolioItem[] = [
          "Social layer: focus pairs with duo streaks, group rooms, quests, achievements and a leaderboard.",
          "Tested: 426 core tests across 24 suites, plus SEO pages for Pomodoro, 20-20-20 and 24 city clocks.",
       ],
-      demo: "https://pauseright.netlify.app/",
+      demo: "https://pauseright.app",
       tag: "#NextJS #NestJS #GraphQL #PostgreSQL #ReactNative #Tauri",
       companyName: "Mohona Labs",
       companyLogo: "/assets/company/mohonalabs.webp",
@@ -825,7 +825,7 @@ const personal_links: PersonalLink[] = [
       name: "YouTube",
       icon: "/assets/personal_links/Youtube.webp",
       url: "https://youtu.be/C27G5CVbE70",
-      text: "Aboot me",
+      text: "About me",
    },
 ];
 

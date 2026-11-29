@@ -11,6 +11,8 @@ import {
 } from 'react-icons/ai';
 import { BiBook, BiNews } from 'react-icons/bi';
 import { RiMessage2Line, RiServiceFill } from 'react-icons/ri';
+import { FiFileText } from 'react-icons/fi';
+import { useTilt } from '@/lib/useTilt';
 
 // Home-page sections in page order, as the dock's hashes. '#' is the top.
 const SECTION_IDS = ['about', 'experience', 'skills0', 'portfolio', 'contact'];
@@ -48,6 +50,10 @@ const Nav = () => {
    // instead of flickering through every section on the way.
    const scrollingTo = useRef<string | null>(null);
    const cancelScroll = useRef<() => void>(() => {});
+   // Glass shine + glow on hover, same as the cards. WHY maxTilt 0: framer-motion
+   // owns this element's transform (the slide-in), and a tilting dock would
+   // make the small icons harder to hit.
+   const dockGlass = useTilt<HTMLElement>({ maxTilt: 0 });
 
    useEffect(() => {
       // Scroll-spy only makes sense on the home page (where the sections live).
@@ -169,6 +175,9 @@ const Nav = () => {
          )}
          <div className="nav_container">
          <motion.nav
+            className="dock_nav"
+            ref={dockGlass.ref}
+            {...dockGlass.handlers}
             initial={{ opacity: 0, x: '-12vw', y: 20 }}
             animate={{ opacity: 1, x: '-12vw', y: 0 }}
             transition={{ duration: 0.5, ease: 'easeOut' }}
@@ -233,6 +242,12 @@ const Nav = () => {
             >
                <BiNews />
             </Link>
+            {/* Resume opens the /resume viewer in a new tab, like the CTA button,
+                so the visitor keeps their place on the portfolio. */}
+            <a href="/resume" title="Resume" target="_blank" rel="noreferrer">
+               <FiFileText />
+            </a>
+            <span className="tilt_glare" aria-hidden="true" />
          </motion.nav>
          </div>
       </>

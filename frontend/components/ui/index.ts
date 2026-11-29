@@ -12,6 +12,7 @@ export { Badge } from './Badge';
 export type { BadgeVariant } from './Badge';
 
 export { Card } from './Card';
+export { GlassTilt } from './GlassTilt';
 export { Spinner } from './Spinner';
 export { EmptyState } from './EmptyState';
 export { ErrorMessage } from './ErrorMessage';
