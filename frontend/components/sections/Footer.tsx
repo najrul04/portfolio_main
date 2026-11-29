@@ -1,81 +1,71 @@
-import { FaGithub, FaLinkedin, FaTwitter } from 'react-icons/fa';
+import type { ReactNode } from 'react';
+import { FaGithub, FaLinkedinIn, FaYoutube } from 'react-icons/fa';
+import { FaXTwitter } from 'react-icons/fa6';
+import { FiFileText } from 'react-icons/fi';
 import { personal_links } from '@/lib/constants';
 import CurrentYear from '@/components/sections/CurrentYear';
 
+// YouTube intro video comes from the shared personal_links data (one place to
+// change the URL). Upwork stays in that list but is no longer shown here: the
+// footer targets full-time remote roles, and Upwork reads as freelance.
+const youtube = personal_links.find((l) => l.name === 'YouTube');
+
+interface SocialLink {
+   label: string;
+   href: string;
+   icon: ReactNode;
+   external: boolean;
+}
+
+const SOCIALS: SocialLink[] = [
+   {
+      label: 'LinkedIn',
+      href: 'https://www.linkedin.com/in/najrul1704/',
+      icon: <FaLinkedinIn />,
+      external: true,
+   },
+   { label: 'GitHub', href: 'https://github.com/najrul04', icon: <FaGithub />, external: true },
+   { label: 'X', href: 'https://x.com/MDNazru67844430', icon: <FaXTwitter />, external: true },
+   { label: 'Blog', href: '/blog', icon: <FiFileText />, external: false },
+   ...(youtube
+      ? [{ label: youtube.text, href: youtube.url, icon: <FaYoutube />, external: true }]
+      : []),
+];
+
+// Two-row footer: name, headline and status with the socials on top; copyright
+// underneath. No link row: the floating dock covers sections, Blog and Resume,
+// and the floating BackToTop button replaces the old "Back to top" link.
 const Footer = () => {
    return (
       <footer>
-         <a href="#" className="footer_logo">
-            {' '}
-            MD Najrul Islam Sumon
-         </a>
-
-         <ul className="permalinks">
-            <li>
-               <a href="#">Home</a>
-            </li>
-
-            <li>
-               <a href="#about">About</a>
-            </li>
-
-            <li>
-               <a href="#experience">Experience</a>
-            </li>
-
-            <li>
-               <a href="#skills0">Skills</a>
-            </li>
-
-            {/* <li><a href="#services">Servicesss</a></li> */}
-
-            <li>
-               <a href="#portfolio">Portfolio</a>
-            </li>
-
-            <li>
-               <a href="#testimonials">Testimonials</a>
-            </li>
-
-            <li>
-               <a href="#contact">Contact</a>
-            </li>
-         </ul>
-
-         <div className="footer_socials">
-            <div>
-               <a
-                  href="https://www.linkedin.com/in/najrul1704/"
-                  target="_blank"
-                  rel="noreferrer"
-               >
-                  <FaLinkedin />
+         <div className="footer_top">
+            <div className="footer_brand">
+               <a href="#" className="footer_logo">
+                  MD Najrul Islam Sumon
                </a>
+               <p className="footer_tagline">Full-stack engineer building LLM features.</p>
+               <span className="footer_status">Open to remote roles</span>
             </div>
-            <div>
-               <a href="https://x.com/MDNazru67844430" target="_blank" rel="noreferrer">
-                  <FaTwitter />
-               </a>
-            </div>
-            <div>
-               <a href="https://github.com/najrul04" target="_blank" rel="noreferrer">
-                  <FaGithub />
-               </a>
-            </div>
-         </div>
 
-         <div className="footer_copyright">
-            <small>
-               &copy; MD Najrul Islam Sumon. All rights reserved <CurrentYear />
-            </small>
-
-            <div className="personal_links">
-               {personal_links.map((links) => (
-                  <a key={links.id} href={links.url} target="_blank" title={links.text}>
-                     <img src={links.icon} alt={links.name} />
+            <div className="footer_socials">
+               {SOCIALS.map((s) => (
+                  <a
+                     key={s.label}
+                     href={s.href}
+                     title={s.label}
+                     aria-label={s.label}
+                     {...(s.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                  >
+                     {s.icon}
                   </a>
                ))}
             </div>
+         </div>
+
+         <div className="footer_bottom">
+            <small>
+               &copy; <CurrentYear /> MD Najrul Islam Sumon
+            </small>
          </div>
       </footer>
    );

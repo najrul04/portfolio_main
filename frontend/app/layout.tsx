@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import '../styles/globals.css';
 import { Providers } from './providers';
 import Nav from '@/components/layout/Nav';
 import PreLoader from '@/components/layout/PreLoader';
+import BackToTop from '@/components/layout/BackToTop';
 
 // Site-wide metadata. Page-specific metadata overrides at the page level.
 export const metadata: Metadata = {
@@ -20,8 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Providers>
                <PreLoader />
                <Nav />
+               <BackToTop />
                {children}
             </Providers>
+            <Analytics />
          </body>
       </html>
    );

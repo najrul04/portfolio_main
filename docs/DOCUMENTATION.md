@@ -240,7 +240,6 @@ contact-form Resend migration (see Change History).
 
 - Blog categories + search UI polish (server-side tag/search filters shipped
   2026-07-05; categories concept TBD).
-- Vercel Web Analytics (`@vercel/analytics`) on the Next.js app.
 - **AI semantic search over blog posts (RAG):** embed post content with an LLM
   embeddings API, store vectors in PostgreSQL via `pgvector`, and answer
   natural-language queries against the blog. Goals: (a) a live, demonstrable
@@ -253,6 +252,58 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-11-29** — **One section width + Portfolio invite card.** New `--container-max: 1120px`
+  token; `.container`, `.about_story`, `.portfolio_container`, `.testimonials_layout`,
+  `.contact_card` and `.skills_tree` all cap at it, and `SectionWrapper` (Experience) now uses
+  `.container` instead of `max-w-7xl` + padding. Sections were 75% wide uncapped (About), 1152px
+  (Experience), 1100px (Skills) and 1080px (Contact), so they jumped wide/narrow on scroll.
+  Portfolio carousel gets an `InviteCard` slide before the first project ("Your project · Let's
+  talk", dashed glass media panel, links to #contact) and opens on the first project
+  (`initialSlide={LEAD_SLIDES}`), so the left side is no longer empty; modal browsing offsets
+  `slideTo` by `LEAD_SLIDES`.
+
+- **2026-11-29** — **Dock fixes, Resume icon, floating back-to-top.** `nav.css` dock rules were
+  on the bare `nav` tag, so the footer's link row (also a `<nav>`) floated as a second pill and
+  got the dock's hover glow; blog pagination was hit too. Rules now target `.dock_nav` (class on
+  the `motion.nav` in `Nav.tsx`). Footer link row (Resume, Blog, Back to top) removed: Blog was
+  already in the dock, and the dock gains a Resume icon (`FiFileText`, opens `/resume` in a new
+  tab). New `components/layout/BackToTop.tsx` (mounted in `app/layout.tsx`): round glass arrow
+  button fixed bottom-left, fades in after 600px of scroll, smooth-scrolls to top (instant with
+  reduced motion).
+
+- **2026-11-29** — **About section rebuilt as a story timeline.** `About.tsx` now has a sticky
+  left column (GlassTilt photo, "I love the moment an idea turns into something you can click"
+  headline, years/clients/projects line) and a right column of three GlassTilt chapter cards
+  from the `CHAPTERS` array (2022 first role; 2023-2025 teams across 5+ countries with the inline
+  flags; 2026 "Building for others, and for myself" with Arrivanza and Mohona Labs role rows
+  whose logo/title/place/flag are looked up from `experiences` by `company_name`), each with
+  tech chips. A track line on the left fills with the
+  accent gradient as you scroll (scroll + rAF writes the fill height via a ref, no re-renders).
+  The three stat cards and the long paragraph were removed. `about.css` rewritten; stacks to one
+  column (no sticky) under 1024px. Picked from 5 HTML design demos (bento, editorial, terminal,
+  story, orbit).
+
+- **2026-11-29** — **About + Contact: glass cards and new About copy.** New shared
+  `components/ui/GlassTilt.tsx` (exported from `components/ui`) wraps `useTilt` + `.tilt_glare`
+  so small cards get the same glass hover as projects/experience/testimonials; base rules live in
+  `.glass_tilt` in `globals.css`. Applied to the three About cards, the About photo (5deg) and the
+  three Contact cards. Those cards now use the frosted `--gradient-glass` + `--blur-glass` surface
+  with a purple hover border; parents get `perspective: 1200px`. About paragraph rewritten in a
+  warm first person ("I love the moment an idea turns into something you can click"), so it
+  reads as love for the craft rather than a sales pitch, and says I've worked with people
+  across 5+ countries, with small inline flags right after that phrase
+  (US, Finland, Germany, Denmark, Netherlands; `COUNTRIES` in `About.tsx`, new
+  `public/assets/flags/nl.png` matching the existing 40x30 flags). The floating bottom nav dock
+  gets the same glass hover (glare + purple border/glow, `useTilt({ maxTilt: 0 })` since
+  framer-motion owns its transform).
+
+- **2026-11-29** — **Vercel Web Analytics.** Installed `@vercel/analytics` in `frontend/` and
+  mounted `<Analytics />` (from `@vercel/analytics/next`) inside `<body>` in `app/layout.tsx`,
+  after `<Providers>`. Counts visitors and page views in the Vercel project's Analytics tab.
+  It only reports from deployed builds, so local dev sends nothing. Same change set: PauseRight's
+  `demo` link ("Live Demo" button in the project modal) now points at `https://pauseright.app`
+  instead of the old Netlify URL.
 
 - **2026-11-28** — **Project modal: browse projects without closing.** `PortfolioModal` takes
   optional `onPrev` / `onNext` (+ titles) and renders `.portfolio_project_nav` arrows on the

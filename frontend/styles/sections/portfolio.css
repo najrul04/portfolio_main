@@ -5,6 +5,7 @@
   height: 100%;
   position: relative;
   width: var(--container-width-lg);
+  max-width: var(--container-max);
   margin: 0 auto;
 }
 
@@ -100,6 +101,52 @@
 /* Flex column + align-items keeps title, hint/description, buttons and tags on
    ONE center line (the old grid + stray margin-lefts drifted each row
    differently). */
+/* Invite card (InviteCard in Portfolio.tsx), left of the first project.
+   Same frame as a project card; the media area is a dashed glass panel. */
+.portfolio_invite {
+  color: inherit;
+}
+
+.portfolio_media.portfolio_invite_media {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  text-align: center;
+  background: var(--gradient-glass);
+  border: 2px dashed rgba(var(--color-accent-rgb), 0.35);
+  transition: border-color 0.3s ease;
+}
+
+.portfolio_invite:hover .portfolio_invite_media {
+  border-color: rgba(var(--color-accent-rgb), 0.8);
+}
+
+.portfolio_invite_icon {
+  width: 3.5rem;
+  height: 3.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--gradient-accent);
+  color: var(--color-text-primary);
+  font-size: var(--text-2xl);
+  box-shadow: var(--shadow-accent);
+  transition: transform 0.3s ease;
+}
+
+.portfolio_invite:hover .portfolio_invite_icon {
+  transform: rotate(90deg) scale(1.08);
+}
+
+.portfolio_invite_media p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  max-width: 28ch;
+}
+
 .portfolio_item_content {
   display: flex;
   flex-direction: column;
