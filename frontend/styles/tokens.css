@@ -120,4 +120,8 @@
    --container-width-lg: 75%;
    --container-width-md: 86%;
    --container-width-sm: 90%;
+   /* WHY one cap: every home section stops at the same width on wide screens,
+      so About, Experience, Skills, Portfolio, Testimonials and Contact line up
+      as you scroll instead of alternating wide and narrow. */
+   --container-max: 1120px;
 }

@@ -2,123 +2,333 @@
   /* background-image: url(../src/assets/bg-texture.png); */
 }
 
-.about_container {
+/* ── Story layout: pinned photo + intro on the left, chapters on the right ── */
+
+.about_story {
   display: grid;
-  grid-template-columns: 35% 50%;
-  gap: 15%;
-  height: 100%;
-  position: relative;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: var(--space-16);
   width: var(--container-width-lg);
+  max-width: var(--container-max);
   margin: 0 auto;
 }
 
+/* WHY sticky: the photo and intro stay in view while the reader scrolls the
+   chapters. html/body use overflow-x: clip (not hidden), so sticky works. */
+.about_story_side {
+  position: sticky;
+  top: var(--space-24);
+  align-self: start;
+  /* useTilt rotates the photo in 3D; the parent's perspective gives it depth */
+  perspective: 1200px;
+}
+
 .about_me {
-  width: 100%;
-  height: 100%;
-  aspect-ratio: 1/1;
+  aspect-ratio: 1 / 1;
   border-radius: 2rem;
-  background: linear-gradient(
-    45deg,
-    transparent,
-    var(--color-primary),
-    transparent
-  );
-  display: grid;
-  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
 }
 
 .about_me_image {
+  width: 100%;
   height: 100%;
-  border-radius: 2rem;
-  overflow: hidden;
+  object-fit: cover;
 }
 
-.about_me_image:hover {
-  transform: rotate(0);
+.about_intro {
+  margin-top: var(--space-6);
 }
 
-.about_cards {
+.about_intro h3 {
+  font-size: var(--text-2xl);
+  line-height: 1.3;
+  margin-bottom: var(--space-2);
+}
+
+.about_gradient_text {
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.about_intro p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-2);
+}
+
+/* Years / clients / projects: three glass pills with gradient numbers */
+.about_stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 1.5rem;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  perspective: 800px;
 }
 
-.about_card {
-  background: var(--color-bg-variant);
-  border: 1px solid transparent;
-  border-radius: 1rem;
-  padding: 1rem;
+.about_stat {
+  padding: var(--space-3) var(--space-2);
+  border-radius: var(--radius-xl);
   text-align: center;
-  transition: var(--transition);
+  background: var(--gradient-glass), var(--color-bg-variant);
+  backdrop-filter: blur(var(--blur-glass));
+  border: 1px solid var(--color-border);
 }
 
-.about_card:hover {
-  background: transparent;
-  border-color: var(--color-primary-variant);
-  cursor: default;
+.about_stat:hover {
+  border-color: rgba(var(--color-accent-rgb), 0.5);
 }
 
-.about_icon {
-  color: var(--color-primary);
-  font-size: 1.4rem;
-  margin-bottom: 1rem;
+.about_stat b {
+  display: block;
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  line-height: 1.1;
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
-.about_card h5 {
-  font-size: 0.95rem;
+.about_stat span {
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
 }
 
-.about_card small {
-  font-size: 0.7rem;
-  color: var(--color-light);
+/* ── Chapters: a timeline line that fills on scroll, glass cards with dots ── */
+
+.about_chapters {
+  /* WHY vars: the track line and the card dots are positioned from the same
+     two numbers, so the dots always sit exactly on the line. */
+  --about-pad: 2.4rem;   /* gap between the column edge and the cards */
+  --about-line: 0.6rem;  /* centre of the track line from the column edge */
+  position: relative;
+  padding-left: var(--about-pad);
+  perspective: 1200px;
 }
 
-.about_content p {
-  margin: 1rem 0 1rem;
-  color: var(--color-light);
+.about_chapters_track {
+  position: absolute;
+  left: var(--about-line);
+  transform: translateX(-50%);
+  top: var(--space-2);
+  bottom: var(--space-2);
+  width: 2px;
+  background: var(--color-border);
+}
+
+/* Height is set from About.tsx as the reader scrolls (0% to 100%). */
+.about_chapters_fill {
+  width: 100%;
+  height: 0;
+  background: var(--gradient-accent);
+  box-shadow: 0 0 12px rgba(var(--color-accent-rgb), 0.8);
+}
+
+.about_chapter {
+  margin-bottom: 2.2rem;
+  padding: 1.6rem;
+  border-radius: 1.25rem;
+  /* frosted glass surface (tokens shared with testimonials) */
+  background: var(--gradient-glass), var(--color-bg-variant);
+  backdrop-filter: blur(var(--blur-glass));
+  border: 1px solid var(--color-border);
+}
+
+.about_chapter:hover {
+  border-color: rgba(var(--color-accent-rgb), 0.5);
+}
+
+/* Timeline dot, sitting on the line to the left of each card */
+.about_chapter::before {
+  content: '';
+  position: absolute;
+  /* The card's 1px border offsets its padding box, hence the -1px. Centre the
+     dot on the line with translateX(-50%). */
+  left: calc(var(--about-line) - var(--about-pad) - 1px);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  top: 1.9rem;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-variant);
+  border: 2px solid rgba(var(--color-accent-rgb), 0.6);
+  z-index: 2;
+  transition: opacity 0.25s ease;
+}
+
+/* WHY hide on hover: the dot belongs to the card, so the card's hover tilt and
+   scale carry it off the line. It fades out while hovered and returns after. */
+.about_chapter:hover::before,
+.about_chapter.is-tilting::before {
+  opacity: 0;
+}
+
+.about_chapter_years {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--color-accent);
+}
+
+.about_chapter h4 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+/* 2026 chapter: one row per current role, logo + name + title/place */
+.about_chapter_roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-3);
+}
+
+.about_chapter_roles li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.about_role_logo {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--color-border);
+}
+
+.about_role_logo img {
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+}
+
+.about_role_text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.about_role_text b {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.about_role_text small {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+}
+
+.about_role_text small img {
+  width: 1rem;
+  height: auto;
+}
+
+.about_chapter p {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.about_chapter_tech {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.about_chapter_tech li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-xs);
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-full);
+  background: var(--gradient-glass);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.about_chapter_tech img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+}
+
+/* Inline flags in the "5+ countries" chapter heading. nowrap keeps the five
+   together; vertical-align sits them on the text's middle. */
+.about_flags {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.about_flags img {
+  width: 1.4rem;
+  height: auto;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.about_flags img:hover {
+  transform: translateY(-2px) scale(1.15);
 }
 
 /* ==================== Media Queries (Medium Devices) ======================= */
 
 @media screen and (max-width: 1024px) {
-  .about_container {
+  .about_story {
     grid-template-columns: 1fr;
-    gap: 0;
+    gap: var(--space-12);
   }
 
-  .about_me {
-    width: 50%;
-    margin: 2rem auto 4rem;
-  }
-
-  .about_content p {
-    margin: 1rem 0 1.5rem;
+  /* stacked layout: nothing to pin beside */
+  .about_story_side {
+    position: static;
+    max-width: 380px;
+    margin: 0 auto;
+    text-align: center;
   }
 }
 
 /* ==================== Media Queries (Small Devices) ======================= */
 
 @media screen and (max-width: 600px) {
-  .about_me {
-    width: 65%;
-    margin: 0 auto 3rem;
-  }
-
   .about_section {
     margin-top: 50%;
   }
 
-  .about_cards {
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
+  .about_story {
+    width: var(--container-width-sm);
   }
 
-  .about_content {
-    text-align: center;
-    margin-top: 1rem;
+  .about_story_side {
+    max-width: 85%;
   }
 
-  .about_content p {
-    margin: 1.5rem;
+  .about_chapters {
+    --about-pad: 1.8rem;
+  }
+
+  .about_chapter {
+    padding: 1.2rem;
+  }
+
+  .about_chapter_tech {
+    justify-content: flex-start;
   }
 }

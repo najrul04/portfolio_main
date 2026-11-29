@@ -20,7 +20,7 @@
    --tree-line: rgba(183, 107, 245, 0.45);
    position: relative;
    width: 100%;
-   max-width: 1100px;
+   max-width: var(--container-max);
    margin-top: 2.5rem;
 }
 

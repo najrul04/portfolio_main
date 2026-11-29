@@ -4,6 +4,7 @@ import AOS from 'aos';
 import 'aos/dist/aos.css'; // You can also use <link> for styles
 import React, { useEffect, useState } from 'react';
 import { AiOutlineLeft, AiOutlineRight } from 'react-icons/ai';
+import { FiPlus } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
 // WHY from 'swiper' (not 'swiper/modules'): swiper@9 only exports '.' and
 // './react' — the '/modules' subpath doesn't exist until v11. Modules are
@@ -50,6 +51,34 @@ const PortfolioCard = ({ item, onOpen }: { item: PortfolioItem; onOpen: () => vo
    );
 };
 
+// Placeholder card in front of the first project. WHY: the carousel opens on
+// the first project, which left an empty gap on its left. This fills it with
+// an invite instead, built from the same card parts so its size matches.
+const InviteCard = () => {
+   const { ref, targetRef, handlers } = useTilt<HTMLAnchorElement>({ maxTilt: 7, scale: 1.03 });
+   return (
+      <a ref={ref} {...handlers} href='#contact' className='portfolio_card portfolio_invite'>
+         <div ref={targetRef as React.RefObject<HTMLDivElement>} className='portfolio_item_image tilt_card'>
+            <div className='portfolio_media portfolio_invite_media is-loaded'>
+               <span className='portfolio_invite_icon' aria-hidden='true'>
+                  <FiPlus />
+               </span>
+               <p>Got an idea? It could be the next card here.</p>
+            </div>
+            <div className='portfolio_item_content'>
+               <h3 style={{ textAlign: 'center' }}>Your project</h3>
+               <span className='portfolio_card_hint'>Let&apos;s talk</span>
+            </div>
+            <span className='tilt_glare' aria-hidden='true' />
+         </div>
+      </a>
+   );
+};
+
+// Number of slides before the first project (the InviteCard). Carousel index
+// = project index + this, used when the modal moves the carousel.
+const LEAD_SLIDES = 1;
+
 // Cards stay minimal (cover image + title); the description, extra
 // screenshots and links live in PortfolioModal, opened by clicking a card.
 const Portfolio = () => {
@@ -59,7 +88,8 @@ const Portfolio = () => {
    // WHY state (not reading swiper.isBeginning in render): Swiper mutates
    // those flags without re-rendering React — the buttons' disabled state
    // would go stale. onSlideChange keeps them in sync.
-   const [atStart, setAtStart] = useState(true);
+   // false: the carousel opens on the first project, one slide in.
+   const [atStart, setAtStart] = useState(false);
    const [atEnd, setAtEnd] = useState(false);
 
    useEffect(() => {
@@ -103,12 +133,26 @@ const Portfolio = () => {
                slideShadows: false,
             }}
             modules={[EffectCoverflow, Pagination]}
-            onSwiper={setSwiper}
+            // Open on the first project; the invite card sits to its left.
+            initialSlide={LEAD_SLIDES}
+            onSwiper={(s) => {
+               setSwiper(s);
+               setAtStart(s.isBeginning);
+               setAtEnd(s.isEnd);
+            }}
             onSlideChange={(s) => {
                setAtStart(s.isBeginning);
                setAtEnd(s.isEnd);
             }}
          >
+            <SwiperSlide
+               style={{
+                  width: isMobile ? '56vh' : '70vh',
+                  margin: isMobile ? '0px' : 'auto',
+               }}
+            >
+               <InviteCard />
+            </SwiperSlide>
             {portfolio.map((item) => {
                return (
                   <SwiperSlide
@@ -158,7 +202,7 @@ const Portfolio = () => {
                const next = portfolio[(i + 1) % count];
                const go = (target: PortfolioItem) => {
                   setOpenItem(target);
-                  swiper?.slideTo(portfolio.indexOf(target));
+                  swiper?.slideTo(portfolio.indexOf(target) + LEAD_SLIDES);
                };
                return (
                   <PortfolioModal

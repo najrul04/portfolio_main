@@ -26,7 +26,9 @@ const SectionWrapper = <P extends object>(
             // one gap between homepage sections. The old sm:py-16 stacked 64px on
             // top of it, so Experience had a much bigger gap above and below
             // than every other section.
-            className='sm:px-16 px-6 max-w-7xl mx-auto relative z-0'
+            // WHY .container: same width + --container-max cap as every other
+            // section (was max-w-7xl + padding, a different width from About).
+            className='container relative z-0'
          >
             {/* Anchor only: zero-height so its &nbsp; line adds no spacing. */}
             <span className='hash-span block h-0 overflow-hidden' id={idName}>

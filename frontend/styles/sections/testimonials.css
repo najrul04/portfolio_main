@@ -1,5 +1,6 @@
 .testimonials_layout {
   width: var(--container-width-lg);
+  max-width: var(--container-max);
   margin: 0 auto;
   display: flex;
   align-items: center;
