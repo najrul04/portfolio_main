@@ -237,3 +237,9 @@ form button[type='submit']:disabled {
     padding: 1.4rem 1.2rem;
   }
 }
+
+/* Stage for the GlassTilt card: AOS animates this element, the card inside
+   tilts. Perspective here gives the tilt its 3D depth. */
+.contact_stage {
+  perspective: 1400px;
+}

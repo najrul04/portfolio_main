@@ -4,6 +4,7 @@ import { FaXTwitter } from 'react-icons/fa6';
 import { FiFileText } from 'react-icons/fi';
 import { personal_links } from '@/lib/constants';
 import CurrentYear from '@/components/sections/CurrentYear';
+import { GlassTilt } from '@/components/ui';
 
 // YouTube intro video comes from the shared personal_links data (one place to
 // change the URL). Upwork stays in that list but is no longer shown here: the
@@ -48,16 +49,18 @@ const Footer = () => {
             </div>
 
             <div className="footer_socials">
+               {/* Same glass tilt + glare as the About/Experience cards. */}
                {SOCIALS.map((s) => (
-                  <a
-                     key={s.label}
-                     href={s.href}
-                     title={s.label}
-                     aria-label={s.label}
-                     {...(s.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                  >
-                     {s.icon}
-                  </a>
+                  <GlassTilt key={s.label} className="footer_social" maxTilt={12} scale={1.08}>
+                     <a
+                        href={s.href}
+                        title={s.label}
+                        aria-label={s.label}
+                        {...(s.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                     >
+                        {s.icon}
+                     </a>
+                  </GlassTilt>
                ))}
             </div>
          </div>
