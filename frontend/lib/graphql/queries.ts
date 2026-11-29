@@ -98,3 +98,41 @@ export const POST_BY_ID = gql`
       }
    }
 `;
+
+// Public — approved visitor testimonials, merged into the home Testimonials
+// rail after the static ones. The public type has no email field by design.
+export const APPROVED_TESTIMONIALS = gql`
+   query ApprovedTestimonials {
+      approvedTestimonials {
+         id
+         name
+         designation
+         country
+         review
+         linkedinUrl
+         photoUrl
+         date
+      }
+   }
+`;
+
+// Admin — every submitted testimonial (optionally by status), including the
+// private email. Requires auth header.
+export const TESTIMONIALS = gql`
+   query Testimonials($status: TestimonialStatus) {
+      testimonials(status: $status) {
+         id
+         name
+         designation
+         country
+         email
+         review
+         linkedinUrl
+         photoUrl
+         status
+         approvedAt
+         createdAt
+         updatedAt
+      }
+   }
+`;

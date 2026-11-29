@@ -263,3 +263,114 @@ a.logo_and_text:hover {
   border-color: rgba(183, 107, 245, 0.5);
   box-shadow: 0 22px 48px -22px rgba(183, 107, 245, 0.5);
 }
+
+/* ── Count + "Write a testimonial" row under the heading ── */
+
+.testimonials_meta {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-6)) auto var(--space-8);
+}
+
+.testimonials_count {
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.testimonials_add_btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-full);
+  font-size: var(--text-sm);
+}
+
+/* Visitor submission without a photo: initials in the avatar circle */
+.rail_initials {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--color-text-primary);
+  background: var(--color-accent-soft);
+}
+
+/* ── Submit form modal (reuses .portfolio_modal + .contact_form) ── */
+
+.portfolio_modal.testimonial_modal {
+  width: min(600px, 100%);
+}
+
+.testimonial_modal_head {
+  padding: var(--space-8) var(--space-8) 0;
+}
+
+.testimonial_modal_head h3 {
+  margin-bottom: var(--space-2);
+  padding-right: var(--space-12); /* keep clear of the close button */
+}
+
+.testimonial_modal_head p {
+  font-size: var(--text-sm);
+}
+
+.testimonial_form_row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+.testimonial_photo_row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.testimonial_photo_row input[type='file'] {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.testimonial_photo_preview {
+  width: 3.4rem;
+  height: 3.4rem;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: var(--radius-full);
+  border: 2px solid var(--color-accent);
+}
+
+.testimonial_form .btn.testimonial_photo_remove {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+}
+
+.testimonial_photo_error {
+  text-align: left;
+}
+
+.testimonial_modal_done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-8);
+}
+
+@media screen and (max-width: 600px) {
+  .testimonial_form_row {
+    grid-template-columns: 1fr;
+  }
+
+  .testimonial_modal_head {
+    padding: var(--space-6) var(--space-6) 0;
+  }
+}

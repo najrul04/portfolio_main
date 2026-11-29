@@ -55,6 +55,62 @@ export const typeDefs = `#graphql
     published: Boolean
   }
 
+  # Moderation state of a visitor-submitted testimonial.
+  enum TestimonialStatus {
+    PENDING
+    APPROVED
+    REJECTED
+  }
+
+  # Public testimonial (approved only). Deliberately has NO email field.
+  type PublicTestimonial {
+    id: ID!
+    name: String!
+    designation: String!
+    country: String!
+    review: String!
+    linkedinUrl: String
+    # Absolute URL served by GET /images/:id, or null when no photo was given.
+    photoUrl: String
+    # ISO timestamp: approval time (falls back to submission time).
+    date: String!
+  }
+
+  # Admin view of a submission, including the private email.
+  type Testimonial {
+    id: ID!
+    name: String!
+    designation: String!
+    country: String!
+    email: String!
+    review: String!
+    linkedinUrl: String
+    photoImageId: String
+    photoUrl: String
+    status: TestimonialStatus!
+    approvedAt: String
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  input TestimonialSubmitInput {
+    name: String!
+    designation: String!
+    country: String!
+    email: String!
+    review: String!
+    # Optional. Must be https://linkedin.com/... or https://www.linkedin.com/...
+    linkedinUrl: String
+    # Optional. The id returned by POST /testimonial-photos.
+    photoId: ID
+    # Honeypot. Hidden in the form; any value means a bot (silently dropped).
+    website: String
+  }
+
+  type SubmitTestimonialResult {
+    ok: Boolean!
+  }
+
   type Query {
     # Public — only published posts, paginated, newest first.
     # Defaults: page 1, 10 per page. Caller can override via variables.
@@ -69,6 +125,10 @@ export const typeDefs = `#graphql
     allPosts: [Post!]!
     # Admin only — used by the edit page to load by id
     postById(id: ID!): Post
+    # Public — approved testimonials, newest approval first (max 100).
+    approvedTestimonials: [PublicTestimonial!]!
+    # Admin only — all submissions, optionally filtered by status.
+    testimonials(status: TestimonialStatus): [Testimonial!]!
   }
 
   type Mutation {
@@ -77,5 +137,15 @@ export const typeDefs = `#graphql
     updatePost(id: ID!, input: PostInput!): Post!
     deletePost(id: ID!): Boolean!
     togglePublish(id: ID!): Post!
+    # Public — saves a PENDING testimonial (validated, honeypot, 3 saved per
+    # hour per IP, one pending per email) and emails the owner.
+    submitTestimonial(input: TestimonialSubmitInput!): SubmitTestimonialResult!
+    # Admin only — approve, reject, or move back to pending.
+    setTestimonialStatus(id: ID!, status: TestimonialStatus!): Testimonial!
+    # Admin only — deletes the submission and its photo.
+    deleteTestimonial(id: ID!): Boolean!
+    # Admin only — deletes every PENDING submission and its photo (spam
+    # clean-up). Returns how many were deleted.
+    deletePendingTestimonials: Int!
   }
 `;

@@ -54,3 +54,38 @@ model Image {
   size      Int      // byte count, denormalized so we don't load `data` to know size
   createdAt DateTime @default(now())
 }
+
+// Moderation state for visitor-submitted testimonials. Only APPROVED rows are
+// ever returned by the public query.
+enum TestimonialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Testimonials submitted by visitors from the home page. The static
+// testimonials stay in frontend/lib/constants.ts; approved rows here are merged
+// into the same rail on the client.
+model Testimonial {
+  id           String            @id @default(uuid())
+  name         String
+  designation  String
+  country      String
+  // Private: only exposed through the admin-only `testimonials` query.
+  email        String
+  review       String
+  linkedinUrl  String?
+  // Id of the uploaded photo in the Image table, served by GET /images/:id.
+  // WHY an id (not a URL column): a client-supplied URL could point anywhere;
+  // an id can only reference bytes this API stored and validated itself.
+  // No FK, matching the rest of the schema (no relations anywhere).
+  photoImageId String?
+  status       TestimonialStatus @default(PENDING)
+  // Set when the owner approves; the public "date" shown on the card.
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  // Public query filters by status and sorts by approval/creation time.
+  @@index([status, createdAt])
+}

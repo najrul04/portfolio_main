@@ -55,3 +55,37 @@ export const TOGGLE_PUBLISH = gql`
       }
    }
 `;
+
+// Public — visitor testimonial, saved as PENDING until approved in /admin.
+export const SUBMIT_TESTIMONIAL = gql`
+   mutation SubmitTestimonial($input: TestimonialSubmitInput!) {
+      submitTestimonial(input: $input) {
+         ok
+      }
+   }
+`;
+
+// Admin — approve / reject / move back to pending.
+export const SET_TESTIMONIAL_STATUS = gql`
+   mutation SetTestimonialStatus($id: ID!, $status: TestimonialStatus!) {
+      setTestimonialStatus(id: $id, status: $status) {
+         id
+         status
+         approvedAt
+         updatedAt
+      }
+   }
+`;
+
+export const DELETE_TESTIMONIAL = gql`
+   mutation DeleteTestimonial($id: ID!) {
+      deleteTestimonial(id: $id)
+   }
+`;
+
+// Admin — spam clean-up: deletes every pending submission. Returns the count.
+export const DELETE_PENDING_TESTIMONIALS = gql`
+   mutation DeletePendingTestimonials {
+      deletePendingTestimonials
+   }
+`;

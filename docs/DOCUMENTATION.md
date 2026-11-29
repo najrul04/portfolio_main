@@ -113,6 +113,25 @@ backend/
     `[published, createdAt]` for listing queries.
   - `Admin` — email + passwordHash.
   - `Image` — filename, mimeType, `data Bytes`, denormalized `size`.
+  - `Testimonial` — visitor-submitted review: name, designation, country,
+    email (admin-only, never public), review, optional `linkedinUrl` and
+    `photoImageId` (points at an `Image` row named `testimonial-photo.*`),
+    `status` enum `PENDING | APPROVED | REJECTED`, `approvedAt`. Indexed on
+    `[status, createdAt]`. Migration `20261129120000_add_testimonials`.
+- **Testimonial submissions:** public `submitTestimonial` mutation +
+  public `POST /testimonial-photos` (multipart field `photo`, 2MB, JPEG/PNG/WebP
+  checked by magic bytes, returns `{ id }`). Public `approvedTestimonials`
+  query (type `PublicTestimonial`, no email). Admin: `testimonials(status)`,
+  `setTestimonialStatus`, `deleteTestimonial`, `deletePendingTestimonials`.
+  Abuse limits (`src/lib/rateLimit.ts`, in-memory per IP, reset on restart):
+  20 attempts/h, 3 saved submissions/h, 5 photo uploads/h; honeypot field
+  `website`; one pending submission per email; 200-pending cap. A testimonial
+  photo is served by `GET /images/:id` only once its testimonial is APPROVED;
+  the admin panel gets HMAC-signed 1h preview links (keyed on `JWT_SECRET`).
+  Unattached photos older than 1h are cleaned up (`src/lib/testimonialPhotos.ts`).
+  New submissions email the owner via Resend from the backend
+  (`src/lib/mailer.ts`, fire-and-forget: the row is saved even if email fails).
+  `app.set('trust proxy', 1)` so `req.ip` is the real client IP on Render.
 - **Scripts:** `dev` (nodemon + ts-node), `predev` (auto-frees the port — see
   §7), `build` (tsc + prisma generate), `seed`, `admin:update`,
   `prisma:migrate`, `prisma:studio`.
@@ -165,6 +184,13 @@ backend/
   Until najrul.com is verified in Resend, sender must stay
   `onboarding@resend.dev` and Resend only delivers to the account owner's own
   email — sign up with the inbox that should receive the messages.
+- **Testimonials:** `components/sections/Testimonials.tsx` merges the static
+  `testimonialData` with `approvedTestimonials` from the backend (falls back to
+  static only if the backend is down), shows the total count, and a "+" button
+  opens `TestimonialFormModal.tsx` (photo upload with preview, honeypot; backdrop
+  click does not close it, X/Esc do). Approved entries use source `'Website'`.
+  `/admin` has a Testimonials tab (`components/admin/TestimonialsPanel.tsx`):
+  approve / reject / delete, plus "Delete all pending" for spam.
 
 ## 5. Environment variables
 
@@ -173,7 +199,10 @@ backend/
 | backend | `DATABASE_URL` | Postgres connection string |
 | backend | `PORT` | listen port (default 4000; local dev uses 4001) |
 | backend | `CORS_ORIGIN` | comma-separated allowed origins |
-| backend | `JWT_SECRET` | JWT signing secret |
+| backend | `JWT_SECRET` | JWT signing secret (also signs admin testimonial photo preview links) |
+| backend | `RESEND_API_KEY` | Resend key for the new-testimonial email to the owner (same key as the frontend; without it submissions still save, no email) |
+| backend | `CONTACT_TO_EMAIL` / `CONTACT_FROM_EMAIL` | optional, same defaults as the contact form |
+| backend | `ADMIN_PANEL_URL` | link in the new-testimonial email (default `https://najrul.com/admin`) |
 | frontend | `NEXT_PUBLIC_GRAPHQL_URL` | GraphQL endpoint (inlined into bundle) |
 | frontend | `RESEND_API_KEY` | Resend API key for the contact form (server-side only — no `NEXT_PUBLIC`; set in `.env.local` and on Vercel) |
 | frontend | `CONTACT_TO_EMAIL` | contact form recipient (optional, defaults to nazrul2517@gmail.com — must be the Resend account owner email until the domain is verified) |
@@ -252,6 +281,13 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-11-29** — **Visitor testimonials with admin approval** (branch `55-testimonial-submit`).
+  "+" button and form on the Testimonials section (name, designation, country, email, optional
+  photo + LinkedIn, date set by the system), total count label, approved ones join the rail.
+  New `Testimonial` model + migration (applied to Neon 2026-11-29), public submit + photo upload
+  with rate limits/honeypot, admin moderation tab, owner email via Resend from the backend. Also:
+  dock order now ends Resume, Blog (Blog at the far right).
 
 - **2026-11-29** — **One section width + Portfolio invite card.** New `--container-max: 1120px`
   token; `.container`, `.about_story`, `.portfolio_container`, `.testimonials_layout`,

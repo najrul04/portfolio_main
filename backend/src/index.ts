@@ -13,6 +13,7 @@ import { resolvers } from './schema/resolvers';
 import { prisma } from './lib/prisma';
 import { getUserFromRequest } from './middleware/auth.middleware';
 import imagesRouter from './routes/images';
+import testimonialPhotosRouter from './routes/testimonialPhotos';
 import type { GraphQLContext } from './context';
 
 const PORT = Number(process.env.PORT ?? 4000);
@@ -25,6 +26,9 @@ const CORS_ORIGINS = (process.env.CORS_ORIGIN ?? 'http://localhost:5173,http://l
 
 const start = async () => {
    const app = express();
+   // WHY: Render terminates TLS at one proxy hop. Trusting it makes req.ip the
+   // real client IP (for rate limiting) and req.protocol 'https' (for image URLs).
+   app.set('trust proxy', 1);
    const httpServer = http.createServer(app);
 
    const server = new ApolloServer<GraphQLContext>({
@@ -46,6 +50,8 @@ const start = async () => {
          context: async ({ req }) => ({
             prisma,
             user: getUserFromRequest(req),
+            ip: req.ip ?? 'unknown',
+            baseUrl: `${req.protocol}://${req.get('host')}`,
          }),
       })
    );
@@ -56,6 +62,11 @@ const start = async () => {
    // NOTE: mounted AFTER cors but BEFORE express.json — multer reads multipart
    // bodies; if json runs first it consumes the stream.
    app.use(cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }), imagesRouter);
+   // Public testimonial photo upload (rate-limited, 2MB, jpeg/png/webp only).
+   app.use(
+      cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }),
+      testimonialPhotosRouter
+   );
 
    // Liveness probe — useful for Docker/Render/etc. health checks.
    app.get('/health', (_req, res) => {

@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql';
 import type { Post } from '@prisma/client';
 import type { GraphQLContext } from '../../context';
+import { requireAuth } from '../../lib/requireAuth';
 
 interface PostInput {
    title: string;
@@ -12,16 +13,6 @@ interface PostInput {
    tags: string[];
    published?: boolean | null;
 }
-
-// Throws if the request has no authenticated admin. Used to guard write resolvers.
-// Why a helper: every admin mutation needs the same check — DRY it once.
-const requireAuth = (ctx: GraphQLContext) => {
-   if (!ctx.user) {
-      throw new GraphQLError('Not authenticated', {
-         extensions: { code: 'UNAUTHENTICATED' },
-      });
-   }
-};
 
 // Prisma's DateTime fields serialize as Date objects. GraphQL's String scalar
 // can't accept Date directly — we ISO-stringify on the way out.

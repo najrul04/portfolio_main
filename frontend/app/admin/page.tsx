@@ -24,6 +24,7 @@ import PostForm, {
    type PostFormInitial,
    type PostFormValues,
 } from '@/components/blog/PostForm';
+import TestimonialsPanel from '@/components/admin/TestimonialsPanel';
 
 interface AdminPost {
    id: string;
@@ -54,8 +55,11 @@ const formatDate = (iso: string): string =>
 
 // Three-mode container: list | new | edit. Same pattern as the old Blog.jsx,
 // but now backed by GraphQL mutations and gated by auth.
+type AdminSection = 'posts' | 'testimonials';
+
 const Admin = () => {
    const { isAuthenticated, email, logout } = useAuth();
+   const [section, setSection] = useState<AdminSection>('posts');
 
    if (!isAuthenticated) {
       return (
@@ -64,7 +68,7 @@ const Admin = () => {
                <header className="admin_header">
                   <div>
                      <h5>Admin</h5>
-                     <h2>Sign in to manage posts</h2>
+                     <h2>Sign in to the admin panel</h2>
                   </div>
                </header>
                <LoginForm />
@@ -76,8 +80,28 @@ const Admin = () => {
    return (
       <section className="admin_section">
          <div className="admin_container">
-            <AdminHeader email={email} onLogout={logout} />
-            <AdminPanel />
+            <AdminHeader email={email} onLogout={logout} section={section} />
+            <div className="admin_tabs" role="tablist" aria-label="Admin sections">
+               <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'posts'}
+                  className={`admin_tab ${section === 'posts' ? 'active' : ''}`}
+                  onClick={() => setSection('posts')}
+               >
+                  Posts
+               </button>
+               <button
+                  type="button"
+                  role="tab"
+                  aria-selected={section === 'testimonials'}
+                  className={`admin_tab ${section === 'testimonials' ? 'active' : ''}`}
+                  onClick={() => setSection('testimonials')}
+               >
+                  Testimonials
+               </button>
+            </div>
+            {section === 'posts' ? <AdminPanel /> : <TestimonialsPanel />}
          </div>
       </section>
    );
@@ -86,13 +110,14 @@ const Admin = () => {
 interface AdminHeaderProps {
    email: string | null;
    onLogout: () => void;
+   section: AdminSection;
 }
 
-const AdminHeader = ({ email, onLogout }: AdminHeaderProps) => (
+const AdminHeader = ({ email, onLogout, section }: AdminHeaderProps) => (
    <header className="admin_header">
       <div>
          <h5>Admin</h5>
-         <h2>Manage Posts</h2>
+         <h2>{section === 'posts' ? 'Manage Posts' : 'Manage Testimonials'}</h2>
       </div>
       <div className="admin_header_right">
          <span className="admin_email" title={email ?? undefined}>
