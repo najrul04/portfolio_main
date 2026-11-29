@@ -1,15 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@apollo/client';
 import AOS from 'aos';
 import 'aos/dist/aos.css'; // You can also use <link> for styles
-import { AiOutlinePlus } from 'react-icons/ai';
+// Visitor submissions are switched off for now. To turn them back on,
+// uncomment the lines marked "SUBMIT FORM" in this file.
+// SUBMIT FORM: import { AiOutlinePlus } from 'react-icons/ai';
 import { testimonialData, type Testimonial } from '@/lib/constants';
 import { resume } from '@/lib/resume';
 import { useTilt } from '@/lib/useTilt';
 import { APPROVED_TESTIMONIALS } from '@/lib/graphql/queries';
-import TestimonialFormModal from './TestimonialFormModal';
+// SUBMIT FORM: import TestimonialFormModal from './TestimonialFormModal';
 // Where they have given me the reviews
 
 // WHY: reuse the single LinkedIn URL from resume.ts so a profile change is one edit.
@@ -72,8 +74,8 @@ const Testimonials = () => {
    const [isMobile, setIsMobile] = useState(false);
    const railRef = useRef<HTMLDivElement | null>(null);
    const wheelLock = useRef(false);
-   const [formOpen, setFormOpen] = useState(false);
-   const addButtonRef = useRef<HTMLButtonElement>(null);
+   // SUBMIT FORM: const [formOpen, setFormOpen] = useState(false);
+   // SUBMIT FORM: const addButtonRef = useRef<HTMLButtonElement>(null);
 
    // WHY fail soft: errorPolicy 'all' + reading only `data` means a down or
    // slow backend just leaves the static testimonials on screen.
@@ -91,11 +93,12 @@ const Testimonials = () => {
    );
    const total = testimonials.length;
 
+   // SUBMIT FORM (also re-add useCallback to the react import):
    // Stable identity so the modal's keyboard/focus effect runs once per open.
-   const closeForm = useCallback(() => {
-      setFormOpen(false);
-      addButtonRef.current?.focus();
-   }, []);
+   // const closeForm = useCallback(() => {
+   //    setFormOpen(false);
+   //    addButtonRef.current?.focus();
+   // }, []);
 
    useEffect(() => {
       AOS.init({
@@ -151,6 +154,7 @@ const Testimonials = () => {
             <span className="testimonials_count">
                {total} {total === 1 ? 'testimonial' : 'testimonials'}
             </span>
+            {/* SUBMIT FORM:
             <button
                type="button"
                ref={addButtonRef}
@@ -160,6 +164,7 @@ const Testimonials = () => {
             >
                <AiOutlinePlus /> Write a testimonial
             </button>
+            */}
          </div>
 
          <div className="testimonials_layout" data-aos="fade-up">
@@ -277,7 +282,7 @@ const Testimonials = () => {
             </div>
          </div>
 
-         {formOpen && <TestimonialFormModal onClose={closeForm} />}
+         {/* SUBMIT FORM: {formOpen && <TestimonialFormModal onClose={closeForm} />} */}
       </section>
    );
 };

@@ -288,6 +288,9 @@ Newest first. One line per change set: date — what & why.
   New `Testimonial` model + migration (applied to Neon 2026-11-29), public submit + photo upload
   with rate limits/honeypot, admin moderation tab, owner email via Resend from the backend. Also:
   dock order now ends Resume, Blog (Blog at the far right).
+- **2026-11-30** — **Testimonial "+" button and form switched off** (commented out in
+  `Testimonials.tsx`, lines marked `SUBMIT FORM`). Count label, approved entries, backend and the
+  admin tab stay; uncomment those lines to turn submissions back on.
 
 - **2026-11-29** — **One section width + Portfolio invite card.** New `--container-max: 1120px`
   token; `.container`, `.about_story`, `.portfolio_container`, `.testimonials_layout`,
