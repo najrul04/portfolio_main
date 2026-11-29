@@ -230,7 +230,13 @@ const Nav = () => {
             >
                <RiMessage2Line />
             </a>
+            {/* Resume opens the /resume viewer in a new tab, like the CTA button,
+                so the visitor keeps their place on the portfolio. */}
+            <a href="/resume" title="Resume" target="_blank" rel="noreferrer">
+               <FiFileText />
+            </a>
             {/*
+               Blog sits last, at the far right of the dock.
                Blog uses next/link <Link> instead of <a> so Next handles client-side
                navigation (no full page reload). Public reading entry — admin lives at
                /admin (intentionally not linked here so visitors don't see an admin button).
@@ -242,11 +248,6 @@ const Nav = () => {
             >
                <BiNews />
             </Link>
-            {/* Resume opens the /resume viewer in a new tab, like the CTA button,
-                so the visitor keeps their place on the portfolio. */}
-            <a href="/resume" title="Resume" target="_blank" rel="noreferrer">
-               <FiFileText />
-            </a>
             <span className="tilt_glare" aria-hidden="true" />
          </motion.nav>
          </div>
