@@ -344,7 +344,7 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
-- **2026-11-30** — **Latest Writing strip on the home page** (branch `57-latest-writing`): new
+- **2026-11-30** — **Latest Writing strip on the home page** (branch `57-latest-writing`, eyebrow "From my blog", "View all posts" button under the cards): new
   `components/sections/LatestWriting.tsx` + `styles/sections/latest-writing.css`, placed right
   after About. Shows the 3 newest live posts (public `posts` query, so drafts/scheduled never
   appear) as glass cards with cover, "New" label for 7 days, date, counts, first tag; links open

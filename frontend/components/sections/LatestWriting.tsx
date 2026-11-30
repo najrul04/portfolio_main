@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@apollo/client';
-import { AiOutlineComment, AiOutlineLike } from 'react-icons/ai';
+import { AiOutlineArrowRight, AiOutlineComment, AiOutlineLike } from 'react-icons/ai';
 import { GlassTilt } from '@/components/ui';
 import { POSTS } from '@/lib/graphql/queries';
 import { stripMarkdown } from '@/lib/blogText';
@@ -55,19 +55,10 @@ const LatestWriting = () => {
 
    return (
       <section id="writing" className="latest_writing">
-         <h5>Notes from the build</h5>
+         <h5>From my blog</h5>
          <h2>Latest Writing</h2>
 
          <div className="container latest_writing_container">
-            <div className="latest_writing_head">
-               <p>What I&apos;m learning and building, written down as I go.</p>
-               {/* Opens in a new tab like the dock's Blog link, so the visitor
-                   keeps their place on the portfolio. */}
-               <a href="/blog" target="_blank" rel="noreferrer" className="latest_writing_all">
-                  View all posts &rarr;
-               </a>
-            </div>
-
             <ul className="latest_writing_grid">
                {loading && posts.length === 0
                   ? Array.from({ length: LATEST_COUNT }, (_, i) => (
@@ -122,6 +113,14 @@ const LatestWriting = () => {
                        );
                     })}
             </ul>
+
+            {/* Opens in a new tab like the dock's Blog link, so the visitor
+                keeps their place on the portfolio. */}
+            <div className="latest_writing_more">
+               <a href="/blog" target="_blank" rel="noreferrer" className="btn btn-primary">
+                  View all posts <AiOutlineArrowRight aria-hidden />
+               </a>
+            </div>
          </div>
       </section>
    );

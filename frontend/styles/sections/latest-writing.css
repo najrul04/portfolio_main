@@ -7,28 +7,16 @@
   margin-inline: auto;
 }
 
-.latest_writing_head {
+.latest_writing_more {
   display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.4rem;
+  justify-content: center;
+  margin-top: 2.2rem;
 }
 
-.latest_writing_head p {
-  color: var(--color-text-muted);
-  font-weight: 300;
-}
-
-.latest_writing_all {
-  color: var(--color-accent);
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-.latest_writing_all:hover {
-  color: var(--color-text-primary);
+.latest_writing_more .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .latest_writing_grid {
