@@ -22,6 +22,12 @@ export const typeDefs = `#graphql
     thumbnailUrl: String
     tags: [String!]!
     published: Boolean!
+    # ISO timestamp when the post goes (or went) live. Null for drafts.
+    # Public pages show this as the post date (fall back to createdAt).
+    publishedAt: String
+    # True when published but publishedAt is still in the future. Visitors do
+    # not see the post until then.
+    scheduled: Boolean!
     createdAt: String!
     updatedAt: String!
     # Total reactions (all types). Loaded with the post list, cheap on cards.
@@ -123,6 +129,10 @@ export const typeDefs = `#graphql
     sourceUrl: String
     tags: [String!]!
     published: Boolean
+    # Optional ISO timestamp, used only when published is true.
+    # Future = scheduled, past = backdated. Omitted or null: keep the post's
+    # existing past publishedAt, else publish now. Ignored (cleared) for drafts.
+    publishedAt: String
   }
 
   # Moderation state of a visitor-submitted testimonial.
@@ -182,14 +192,15 @@ export const typeDefs = `#graphql
   }
 
   type Query {
-    # Public — only published posts, paginated, newest first.
+    # Public — only live posts (published and publishedAt <= now), paginated,
+    # newest publishedAt first.
     # Defaults: page 1, 10 per page. Caller can override via variables.
     # tag: exact tag match (DB-side, Postgres array 'has').
     # search: case-insensitive substring match on title/excerpt (DB-side).
     posts(page: Int, perPage: Int, tag: String, search: String): PostsPage!
-    # Public — distinct tags across published posts, for the filter dropdown.
+    # Public — distinct tags across live posts, for the filter dropdown.
     tags: [String!]!
-    # Public — single published post by slug
+    # Public — single live post by slug (drafts and scheduled posts: null)
     post(slug: String!): Post
     # Admin only — every post including drafts
     allPosts: [Post!]!
@@ -213,6 +224,7 @@ export const typeDefs = `#graphql
     createPost(input: PostInput!): Post!
     updatePost(id: ID!, input: PostInput!): Post!
     deletePost(id: ID!): Boolean!
+    # Draft -> published now. Published -> draft. Scheduled -> published now.
     togglePublish(id: ID!): Post!
     # Public — saves a PENDING testimonial (validated, honeypot, 3 saved per
     # hour per IP, one pending per email) and emails the owner.

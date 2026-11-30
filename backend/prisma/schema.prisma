@@ -29,6 +29,10 @@ model Post {
   sourceUrl  String?
   tags       String[] // Postgres native array — see note above
   published  Boolean  @default(false)
+  // When the post goes (or went) live. Null for drafts never published.
+  // published = true with a future publishedAt means "scheduled": visitors
+  // only see a post once publishedAt <= now (see src/lib/postVisibility.ts).
+  publishedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -37,8 +41,9 @@ model Post {
   reactions  PostReaction[]
   comments   Comment[]
 
-  // Most listing queries filter by published + sort by createdAt — index helps.
-  @@index([published, createdAt])
+  // Public listing filters by published + publishedAt <= now and sorts by
+  // publishedAt, so this index serves both.
+  @@index([published, publishedAt])
 }
 
 // LinkedIn-style reactions on a blog post.

@@ -13,6 +13,7 @@ interface RelatedPost {
    title: string;
    slug: string;
    tags: string[] | null;
+   publishedAt: string | null;
    createdAt: string;
 }
 
@@ -107,7 +108,7 @@ const PostFooter = ({ postId, title, slug, sourceUrl, tags }: PostFooterProps) =
                      <Link key={post.id} href={`/blog/${post.slug}`} className="post_footer_next_card">
                         <h5>{post.title}</h5>
                         <span>
-                           {formatDate(post.createdAt)}
+                           {formatDate(post.publishedAt ?? post.createdAt)}
                            {post.tags?.[0] ? ` · #${post.tags[0]}` : ''}
                         </span>
                      </Link>

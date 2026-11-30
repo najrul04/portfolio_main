@@ -31,6 +31,7 @@ interface PostListItem {
    sourceUrl: string | null;
    content: string | null;
    tags: string[] | null;
+   publishedAt: string | null;
    createdAt: string;
    reactionCount: number;
    commentCount: number;
@@ -310,7 +311,7 @@ const Blog = () => {
                               <div className="blog_card_meta">
                                  <small className="text-light">
                                     <span className="blog_card_number">#{post.number}</span>
-                                    {formatDate(post.createdAt)}
+                                    {formatDate(post.publishedAt ?? post.createdAt)}
                                     {/* Only shown once there is something to count,
                                         so new posts don't advertise zeros. */}
                                     {post.reactionCount > 0 && (

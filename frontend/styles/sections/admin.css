@@ -249,6 +249,13 @@
    color: #f59e0b;
 }
 
+/* Scheduled = published but not live yet. Info blue sits between draft amber
+   and published green. */
+.admin_status--scheduled {
+   background: color-mix(in srgb, var(--color-info) 15%, transparent);
+   color: var(--color-info);
+}
+
 /* ── Responsive ────────────────────────────────────────── */
 
 @media screen and (max-width: 1024px) {

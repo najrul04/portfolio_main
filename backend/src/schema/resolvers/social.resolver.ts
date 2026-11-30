@@ -3,6 +3,7 @@ import { GraphQLError } from 'graphql';
 import type { Post, PrismaClient, ReactionType } from '@prisma/client';
 import type { GraphQLContext } from '../../context';
 import { requireAuth } from '../../lib/requireAuth';
+import { isPostLive } from '../../lib/postVisibility';
 import {
    commentAttemptLimiter,
    commentSubmitLimiter,
@@ -77,14 +78,15 @@ const publicCommentSelect = {
 const isValidVisitorId = (id: unknown): id is string =>
    typeof id === 'string' && UUID_RE.test(id);
 
-// Posts visitors may interact with: published ones (admin: any).
+// Posts visitors may interact with: live ones, i.e. published and past their
+// publishedAt (admin: any, including drafts and scheduled posts).
 const findVisiblePost = async (ctx: GraphQLContext, postId: string) => {
    if (typeof postId !== 'string' || !postId) return null;
    const post = await ctx.prisma.post.findUnique({
       where: { id: postId },
-      select: { id: true, published: true },
+      select: { id: true, published: true, publishedAt: true },
    });
-   if (!post || (!post.published && !ctx.user)) return null;
+   if (!post || (!isPostLive(post) && !ctx.user)) return null;
    return post;
 };
 

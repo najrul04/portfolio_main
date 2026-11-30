@@ -205,6 +205,26 @@ backend/
   (`components/admin/LinkedInImportPanel.tsx`: preview via dry run, flags possible
   duplicates, then import) and a Comments tab (`CommentsPanel.tsx`). The dock's
   Blog link opens in a new tab.
+- **Scheduled posting (2026-11-30):** the post editor's Visibility box offers
+  Draft / Publish now / Schedule. Schedule shows a native `datetime-local`
+  picker in the admin's own timezone (shown as a hint); the form converts it to
+  a UTC ISO instant and refuses an empty or past time inline. `Post.publishedAt`
+  (nullable, migration `20261130130000_scheduled_posts`, backfilled from
+  `createdAt` for already-published posts) holds the go-live instant; a post is
+  **live** only when `published = true AND publishedAt <= now()`, applied by one
+  helper (`backend/src/lib/postVisibility.ts`) on every public read (posts list,
+  tags, post by slug, reactions/comments access). **No cron or job runner:**
+  visibility is computed at read time, so a sleeping Render instance cannot
+  "miss" a publish; the first request after the time sees the post. Public lists
+  sort by `publishedAt desc` and show `publishedAt` (fallback `createdAt`) as the
+  post date. "Publish now" on an already-live post sends `publishedAt: null`, so
+  the backend keeps its original date. `/admin` shows a blue
+  `Scheduled · <local date time>` badge (server-computed `scheduled` field), a
+  Scheduled status filter, and the eye toggle on a scheduled post publishes it
+  now. Caching: public blog data is fetched client-side by Apollo
+  (`cache-and-network`), so a post appears on the next visit after its time;
+  only the post page's OG metadata (`app/blog/[slug]/layout.tsx`,
+  `revalidate: 300`) can lag up to 5 minutes after go-live.
 - **Testimonials:** `components/sections/Testimonials.tsx` merges the static
   `testimonialData` with `approvedTestimonials` from the backend (falls back to
   static only if the backend is down), shows the total count, and a "+" button
@@ -302,6 +322,13 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-11-30** — **Scheduled blog posts** (branch `56-blog-social`): admin picks Draft, Publish
+  now or Schedule (date/time picker); posts go live automatically once `publishedAt` passes, with
+  visibility computed at read time (no cron, so Render sleeping is fine). New nullable
+  `Post.publishedAt` + migration `20261130130000_scheduled_posts` (additive, backfills published
+  posts from `createdAt`; not yet applied). Public dates and ordering use `publishedAt`; admin list
+  gets a Scheduled badge and filter.
 
 - **2026-11-30** — **Blog social upgrade** (branch `56-blog-social`): reactions (6 LinkedIn-style),
   comments shown instantly with spam limits, share bar, counts on list cards, admin Comments tab,

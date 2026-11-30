@@ -20,6 +20,8 @@ export const CREATE_POST = gql`
          excerpt
          tags
          published
+         publishedAt
+         scheduled
          createdAt
          updatedAt
       }
@@ -35,6 +37,8 @@ export const UPDATE_POST = gql`
          excerpt
          tags
          published
+         publishedAt
+         scheduled
          updatedAt
       }
    }
@@ -51,6 +55,8 @@ export const TOGGLE_PUBLISH = gql`
       togglePublish(id: $id) {
          id
          published
+         publishedAt
+         scheduled
          updatedAt
       }
    }

@@ -286,6 +286,7 @@ export const importLinkedInShares = async (
       sourceUrl: string;
       tags: string[];
       published: boolean;
+      publishedAt: Date | null;
       createdAt: Date;
       updatedAt: Date;
    }[] = [];
@@ -314,6 +315,9 @@ export const importLinkedInShares = async (
          sourceUrl: share.shareLink,
          tags,
          published: options.publish,
+         // WHY the original date: imported posts keep their LinkedIn date as
+         // the public date and sort among older posts, not as "just published".
+         publishedAt: options.publish ? share.date : null,
          createdAt: share.date,
          updatedAt: now,
       });

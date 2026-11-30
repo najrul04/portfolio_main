@@ -25,6 +25,8 @@ export const POSTS = gql`
             # a backend preview field that returns first N chars stripped.
             content
             tags
+            # Public date: publishedAt (fallback createdAt for safety).
+            publishedAt
             createdAt
             # Counts only: both come from the posts query itself (no N+1).
             # Never add reactionCounts / myReaction here, they cost one query
@@ -62,6 +64,7 @@ export const POST_BY_SLUG = gql`
          coverImage
          sourceUrl
          tags
+         publishedAt
          createdAt
          updatedAt
       }
@@ -79,6 +82,10 @@ export const ALL_POSTS = gql`
          excerpt
          tags
          published
+         # scheduled = published with a future publishedAt (server-computed so
+         # the badge doesn't depend on the admin's clock).
+         publishedAt
+         scheduled
          createdAt
          updatedAt
       }
@@ -98,6 +105,8 @@ export const POST_BY_ID = gql`
          sourceUrl
          tags
          published
+         publishedAt
+         scheduled
          createdAt
          updatedAt
       }

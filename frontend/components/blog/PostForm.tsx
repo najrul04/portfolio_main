@@ -18,6 +18,7 @@ export interface PostFormInitial {
    tags?: string[] | null;
    content?: string | null;
    published?: boolean | null;
+   publishedAt?: string | null; // ISO instant, null for never-published drafts
 }
 
 // Cleaned values handed back to the caller on submit.
@@ -30,7 +31,13 @@ export interface PostFormValues {
    tags: string[];
    content: string;
    published: boolean;
+   // ISO instant to go live at. null = "backend decides": keeps an existing
+   // past publishedAt, otherwise stamps now (see the scheduled posts contract).
+   publishedAt: string | null;
 }
+
+// Draft = hidden, Publish now = live immediately, Schedule = live at a chosen time.
+type PublishMode = 'draft' | 'now' | 'schedule';
 
 interface PostDraft {
    title: string;
@@ -40,7 +47,8 @@ interface PostDraft {
    sourceUrl: string;
    tags: string; // comma-separated string in the form, split on submit
    content: string;
-   published: boolean;
+   mode: PublishMode;
+   scheduleAt: string; // datetime-local value "YYYY-MM-DDTHH:mm" in the browser's timezone
 }
 
 interface PostFormProps {
@@ -59,8 +67,30 @@ const emptyDraft: PostDraft = {
    sourceUrl: '',
    tags: '',
    content: '',
-   published: false,
+   mode: 'draft',
+   scheduleAt: '',
 };
+
+// <input type="datetime-local"> works in local wall-clock time with no zone,
+// so convert by hand: ISO instant -> local "YYYY-MM-DDTHH:mm".
+const pad = (n: number): string => String(n).padStart(2, '0');
+const toLocalInput = (date: Date): string =>
+   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+   `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+const isFuture = (iso: string | null | undefined): boolean =>
+   !!iso && new Date(iso).getTime() > Date.now();
+
+const modeFor = (post: PostFormInitial): PublishMode => {
+   if (!post.published) return 'draft';
+   return isFuture(post.publishedAt) ? 'schedule' : 'now';
+};
+
+const PUBLISH_OPTIONS: { mode: PublishMode; label: string; help: string }[] = [
+   { mode: 'draft', label: 'Draft', help: 'Visible only to you.' },
+   { mode: 'now', label: 'Publish now', help: 'Live on the blog as soon as you save.' },
+   { mode: 'schedule', label: 'Schedule', help: 'Goes live automatically at the time you pick.' },
+];
 
 // Convert a stored post (from GraphQL) → form-friendly draft.
 const postToDraft = (post: PostFormInitial): PostDraft => ({
@@ -71,7 +101,11 @@ const postToDraft = (post: PostFormInitial): PostDraft => ({
    sourceUrl: post.sourceUrl ?? '',
    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
    content: post.content ?? '',
-   published: !!post.published,
+   mode: modeFor(post),
+   scheduleAt:
+      post.publishedAt && isFuture(post.publishedAt)
+         ? toLocalInput(new Date(post.publishedAt))
+         : '',
 });
 
 const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: PostFormProps) => {
@@ -79,6 +113,8 @@ const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: Post
    // Track whether the user has manually edited the slug — once they do,
    // stop auto-generating from the title (prevents clobbering their edit).
    const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
+   const [scheduleError, setScheduleError] = useState<string | null>(null);
+   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
    useEffect(() => {
       if (initial) {
@@ -107,8 +143,31 @@ const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: Post
       setDraft({ ...draft, slug: e.target.value });
    };
 
+   const setMode = (mode: PublishMode) => {
+      setScheduleError(null);
+      setDraft((prev) => ({ ...prev, mode }));
+   };
+
    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+
+      let publishedAt: string | null = null;
+      if (draft.mode === 'schedule') {
+         // new Date("YYYY-MM-DDTHH:mm") parses as LOCAL time, which is what
+         // the picker showed, so toISOString() yields the right UTC instant.
+         const at = draft.scheduleAt ? new Date(draft.scheduleAt) : null;
+         if (!at || Number.isNaN(at.getTime())) {
+            setScheduleError('Pick a date and time to schedule this post.');
+            return;
+         }
+         if (at.getTime() <= Date.now()) {
+            setScheduleError('That time has already passed. Pick a future time or choose Publish now.');
+            return;
+         }
+         publishedAt = at.toISOString();
+      }
+      setScheduleError(null);
+
       onSubmit({
          title: draft.title.trim(),
          slug: draft.slug.trim() || generateSlug(draft.title),
@@ -121,7 +180,10 @@ const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: Post
             .map((t) => t.trim())
             .filter(Boolean),
          content: draft.content,
-         published: draft.published,
+         published: draft.mode !== 'draft',
+         // Publish now sends null so an already-live post keeps its original
+         // date instead of jumping to the top of the blog.
+         publishedAt,
       });
    };
 
@@ -212,21 +274,65 @@ const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: Post
             />
          </div>
 
-         <label className="post_form_publish">
-            <input
-               type="checkbox"
-               checked={draft.published}
-               onChange={(e) => setDraft({ ...draft, published: e.target.checked })}
-               disabled={submitting}
-            />
-            <span>
-               <strong>Published</strong>
-               <br />
-               <small className="text-light">
-                  Unchecked = draft. Drafts are visible only to you.
-               </small>
-            </span>
-         </label>
+         <fieldset className="post_form_publish" disabled={submitting}>
+            <legend className="post_form_publish_legend">Visibility</legend>
+            <div className="post_form_publish_options" role="radiogroup">
+               {PUBLISH_OPTIONS.map(({ mode, label, help }) => (
+                  <label
+                     key={mode}
+                     className={`post_form_publish_option ${draft.mode === mode ? 'active' : ''}`}
+                  >
+                     <input
+                        type="radio"
+                        name="publish_mode"
+                        value={mode}
+                        checked={draft.mode === mode}
+                        onChange={() => setMode(mode)}
+                     />
+                     <span>
+                        <strong>{label}</strong>
+                        <br />
+                        <small className="text-light">{help}</small>
+                     </span>
+                  </label>
+               ))}
+            </div>
+
+            {draft.mode === 'schedule' && (
+               // The label wraps only the text and the input so the hint and error are
+               // announced as the input's description (aria-describedby), not its name.
+               <div className="blog_field post_form_schedule">
+                  <label htmlFor="post_form_schedule_input">Publish at</label>
+                  <input
+                     id="post_form_schedule_input"
+                     type="datetime-local"
+                     value={draft.scheduleAt}
+                     // No min attribute on purpose: min would trigger the browser's native
+                     // constraint bubble and block submit before handleSubmit runs, hiding
+                     // the inline error. The form keeps native validation for the required
+                     // text fields, so the past-time check lives only in handleSubmit.
+                     onChange={(e) => {
+                        setScheduleError(null);
+                        setDraft({ ...draft, scheduleAt: e.target.value });
+                     }}
+                     aria-invalid={!!scheduleError}
+                     aria-describedby={
+                        scheduleError
+                           ? 'post_form_schedule_hint post_form_schedule_error'
+                           : 'post_form_schedule_hint'
+                     }
+                  />
+                  <small id="post_form_schedule_hint" className="text-light post_form_help">
+                     Time is in your timezone ({timeZone}). The post appears on the blog automatically once this time passes.
+                  </small>
+                  {scheduleError && (
+                     <small id="post_form_schedule_error" className="post_form_error" role="alert">
+                        {scheduleError}
+                     </small>
+                  )}
+               </div>
+            )}
+         </fieldset>
 
          <div className="post_form_actions">
             <button type="button" className="btn" onClick={onCancel} disabled={submitting}>

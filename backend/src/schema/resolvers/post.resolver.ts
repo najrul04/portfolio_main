@@ -3,6 +3,7 @@ import type { Post } from '@prisma/client';
 import type { GraphQLContext } from '../../context';
 import { requireAuth } from '../../lib/requireAuth';
 import { normalizeTags } from '../../lib/tags';
+import { isPostLive, isPostScheduled, livePostWhere } from '../../lib/postVisibility';
 
 interface PostInput {
    title: string;
@@ -13,7 +14,38 @@ interface PostInput {
    sourceUrl?: string | null;
    tags: string[];
    published?: boolean | null;
+   // ISO string. Only meaningful when the post ends up published.
+   publishedAt?: string | null;
 }
+
+const badInput = (message: string) =>
+   new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
+
+// Parses the optional publishedAt input. Empty or missing = not given.
+const parsePublishedAt = (raw: string | null | undefined): Date | null => {
+   if (raw === null || raw === undefined || raw.trim() === '') return null;
+   const date = new Date(raw);
+   if (Number.isNaN(date.getTime())) throw badInput('publishedAt is not a valid date');
+   return date;
+};
+
+// Decides the stored publishedAt for create/update.
+// - draft: null (a draft has no public date)
+// - published + explicit time: that instant (future = scheduled, past = backdated)
+// - published, no time: keep the existing publishedAt when it is already in
+//   the past (editing a live post must not bump its date), else publish now
+//   (this also turns a scheduled post into "publish now").
+const resolvePublishedAt = (
+   published: boolean,
+   requested: Date | null,
+   existing: Date | null,
+   now: Date
+): Date | null => {
+   if (!published) return null;
+   if (requested) return requested;
+   if (existing && existing <= now) return existing;
+   return now;
+};
 
 // Prisma's DateTime fields serialize as Date objects. GraphQL's String scalar
 // can't accept Date directly — we ISO-stringify on the way out.
@@ -22,6 +54,7 @@ interface PostInput {
 // field resolvers in social.resolver.ts.
 const serializePost = <T extends Post>(post: T) => ({
    ...post,
+   publishedAt: post.publishedAt ? post.publishedAt.toISOString() : null,
    createdAt: post.createdAt.toISOString(),
    updatedAt: post.updatedAt.toISOString(),
 });
@@ -46,6 +79,9 @@ export const postResolvers = {
    Post: {
       thumbnailUrl: (parent: Post): string | null =>
          parent.coverImage ?? extractFirstImageUrl(parent.content),
+      // Parent is already serialized (publishedAt is an ISO string here).
+      scheduled: (parent: { published: boolean; publishedAt: string | null }): boolean =>
+         isPostScheduled(parent),
    },
 
    Query: {
@@ -71,7 +107,7 @@ export const postResolvers = {
          const tag = args.tag?.trim();
          const search = args.search?.trim();
          const where = {
-            published: true,
+            ...livePostWhere(),
             ...(tag ? { tags: { has: tag } } : {}),
             ...(search
                ? {
@@ -87,7 +123,9 @@ export const postResolvers = {
          const [posts, total] = await Promise.all([
             ctx.prisma.post.findMany({
                where,
-               orderBy: { createdAt: 'desc' },
+               // createdAt breaks ties so paging stays stable when two posts
+               // share a publishedAt (e.g. a batch import).
+               orderBy: [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
                include: withCounts,
                skip,
                take: perPage,
@@ -108,11 +146,11 @@ export const postResolvers = {
       },
 
       tags: async (_: unknown, __: unknown, ctx: GraphQLContext) => {
-         // Distinct tags across published posts only — the public filter must
-         // not leak tags that exist solely on drafts. Post count is small
+         // Distinct tags across live posts only — the public filter must
+         // not leak tags that exist solely on drafts or scheduled posts. Post count is small
          // (personal blog), so flatten-in-JS beats a raw SQL unnest for clarity.
          const rows = await ctx.prisma.post.findMany({
-            where: { published: true },
+            where: livePostWhere(),
             select: { tags: true },
          });
          return [...new Set(rows.flatMap((r) => r.tags))].sort((a, b) =>
@@ -122,8 +160,9 @@ export const postResolvers = {
 
       post: async (_: unknown, { slug }: { slug: string }, ctx: GraphQLContext) => {
          const post = await ctx.prisma.post.findUnique({ where: { slug }, include: withCounts });
-         // Public endpoint — drafts return null, same as missing posts (don't leak existence).
-         if (!post || !post.published) return null;
+         // Public endpoint — drafts and scheduled posts return null, same as
+         // missing posts (don't leak existence before the publish time).
+         if (!post || !isPostLive(post)) return null;
          return serializePost(post);
       },
 
@@ -148,6 +187,13 @@ export const postResolvers = {
          requireAuth(ctx);
          // number = max+1: creation-order numbering that never renumbers on
          // delete. Read-then-write race is fine for a single-admin blog.
+         const published = input.published ?? false;
+         const publishedAt = resolvePublishedAt(
+            published,
+            parsePublishedAt(input.publishedAt),
+            null,
+            new Date()
+         );
          const maxAgg = await ctx.prisma.post.aggregate({ _max: { number: true } });
          const created = await ctx.prisma.post.create({
             data: {
@@ -159,7 +205,8 @@ export const postResolvers = {
                coverImage: input.coverImage ?? null,
                sourceUrl: input.sourceUrl?.trim() || null,
                tags: normalizeTags(input.tags),
-               published: input.published ?? false,
+               published,
+               publishedAt,
             },
          });
          return serializePost(created);
@@ -171,6 +218,18 @@ export const postResolvers = {
          ctx: GraphQLContext
       ) => {
          requireAuth(ctx);
+         // Parse before any DB work so bad input fails fast.
+         const requested = parsePublishedAt(input.publishedAt);
+         // Read first: publishedAt depends on the stored state.
+         const existing = await ctx.prisma.post.findUnique({
+            where: { id },
+            select: { published: true, publishedAt: true },
+         });
+         if (!existing) {
+            throw new GraphQLError('Post not found', { extensions: { code: 'NOT_FOUND' } });
+         }
+         // Omitting `published` leaves it untouched, so decide with the stored value.
+         const published = input.published ?? existing.published;
          const updated = await ctx.prisma.post.update({
             where: { id },
             data: {
@@ -184,6 +243,12 @@ export const postResolvers = {
                // `?? undefined` so omitting `published` leaves it untouched
                // (passing null would clear it, which we don't want).
                published: input.published ?? undefined,
+               publishedAt: resolvePublishedAt(
+                  published,
+                  requested,
+                  existing.publishedAt,
+                  new Date()
+               ),
             },
          });
          return serializePost(updated);
@@ -203,9 +268,23 @@ export const postResolvers = {
          if (!existing) {
             throw new GraphQLError('Post not found', { extensions: { code: 'NOT_FOUND' } });
          }
+         const now = new Date();
+         // WHY a scheduled post publishes (not unpublishes): from the admin's
+         // view it is not live yet, so the eye toggle means "make it live now".
+         const publish = !existing.published || isPostScheduled(existing, now);
          const updated = await ctx.prisma.post.update({
             where: { id },
-            data: { published: !existing.published },
+            data: publish
+               ? {
+                    published: true,
+                    // Keep a past publishedAt (re-publishing keeps the original
+                    // date); null or future becomes now.
+                    publishedAt:
+                       existing.publishedAt && existing.publishedAt <= now
+                          ? existing.publishedAt
+                          : now,
+                 }
+               : { published: false, publishedAt: null },
          });
          return serializePost(updated);
       },

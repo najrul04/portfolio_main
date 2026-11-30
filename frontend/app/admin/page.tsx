@@ -37,6 +37,8 @@ interface AdminPost {
    excerpt: string | null;
    tags: string[] | null;
    published: boolean;
+   publishedAt: string | null;
+   scheduled: boolean;
    createdAt: string;
    updatedAt: string;
 }
@@ -55,6 +57,31 @@ const formatDate = (iso: string): string =>
       month: 'short',
       day: 'numeric',
    });
+
+const formatDateTime = (iso: string): string =>
+   new Date(iso).toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+   });
+
+type PostStatus = 'published' | 'draft' | 'scheduled';
+
+// `scheduled` comes from the server (published && publishedAt > now at fetch
+// time), so a list left open past the go-live time still says Scheduled until
+// the next refetch. Good enough for an admin table.
+const statusOf = (post: AdminPost): PostStatus => {
+   if (!post.published) return 'draft';
+   return post.scheduled ? 'scheduled' : 'published';
+};
+
+const STATUS_LABEL: Record<PostStatus, string> = {
+   published: 'Published',
+   draft: 'Draft',
+   scheduled: 'Scheduled',
+};
 
 // Three-mode container: list | new | edit. Same pattern as the old Blog.jsx,
 // but now backed by GraphQL mutations and gated by auth.
@@ -136,7 +163,7 @@ const AdminHeader = ({ email, onLogout, section }: AdminHeaderProps) => (
 );
 
 type AdminMode = 'list' | 'new' | 'edit';
-type StatusFilter = 'all' | 'published' | 'draft';
+type StatusFilter = 'all' | PostStatus;
 
 const AdminPanel = () => {
    const [mode, setMode] = useState<AdminMode>('list');
@@ -236,7 +263,7 @@ const AdminPanel = () => {
                onSubmit={handleCreate}
                onCancel={goList}
                submitting={creating}
-               submitLabel="Publish post"
+               submitLabel="Save post"
             />
          </>
       );
@@ -273,8 +300,7 @@ const AdminPanel = () => {
          post.title.toLowerCase().includes(q) ||
          post.slug.toLowerCase().includes(q) ||
          (post.tags ?? []).some((tag) => tag.toLowerCase().includes(q));
-      const matchesStatus =
-         statusFilter === 'all' || (statusFilter === 'published') === post.published;
+      const matchesStatus = statusFilter === 'all' || statusFilter === statusOf(post);
       return matchesQuery && matchesStatus;
    });
 
@@ -300,6 +326,7 @@ const AdminPanel = () => {
                   >
                      <option value="all">All statuses</option>
                      <option value="published">Published</option>
+                     <option value="scheduled">Scheduled</option>
                      <option value="draft">Drafts</option>
                   </select>
                </span>
@@ -361,62 +388,69 @@ const AdminPanel = () => {
                   </tr>
                </thead>
                <tbody>
-                  {visiblePosts.map((post) => (
-                     <tr key={post.id}>
-                        {/* DB creation-order number (not the row index) — stays
-                            stable under filtering and across deletions. */}
-                        <td className="admin_col_num text-light">{post.number}</td>
-                        <td>
-                           <div className="admin_post_title">{post.title}</div>
-                           <div className="admin_post_slug text-light">/{post.slug}</div>
-                        </td>
-                        <td>
-                           <span
-                              className={`admin_status ${
-                                 post.published
-                                    ? 'admin_status--published'
-                                    : 'admin_status--draft'
-                              }`}
-                           >
-                              {post.published ? 'Published' : 'Draft'}
-                           </span>
-                        </td>
-                        <td className="text-light admin_col_date">
-                           {formatDate(post.updatedAt)}
-                        </td>
-                        <td className="admin_col_actions">
-                           {/* WHY a wrapper: flex must live INSIDE the cell — putting
-                               display:flex on the <td> itself breaks table-cell layout
-                               and ejects the buttons out of the table. */}
-                           <div className="admin_actions">
-                              <button
-                                 className="blog_icon_btn"
-                                 onClick={() => handleTogglePublish(post.id)}
-                                 title={post.published ? 'Unpublish' : 'Publish'}
-                              >
-                                 {post.published ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
-                              </button>
-                              <button
-                                 className="blog_icon_btn"
-                                 onClick={() => {
-                                    setEditingId(post.id);
-                                    setMode('edit');
-                                 }}
-                                 title="Edit"
-                              >
-                                 <AiOutlineEdit />
-                              </button>
-                              <button
-                                 className="blog_icon_btn blog_icon_btn--danger"
-                                 onClick={() => handleDelete(post.id)}
-                                 title="Delete"
-                              >
-                                 <AiOutlineDelete />
-                              </button>
-                           </div>
-                        </td>
-                     </tr>
-                  ))}
+                  {visiblePosts.map((post) => {
+                     const status = statusOf(post);
+                     return (
+                        <tr key={post.id}>
+                           {/* DB creation-order number (not the row index) — stays
+                               stable under filtering and across deletions. */}
+                           <td className="admin_col_num text-light">{post.number}</td>
+                           <td>
+                              <div className="admin_post_title">{post.title}</div>
+                              <div className="admin_post_slug text-light">/{post.slug}</div>
+                           </td>
+                           <td>
+                              <span className={`admin_status admin_status--${status}`}>
+                                 {STATUS_LABEL[status]}
+                                 {status === 'scheduled' && post.publishedAt
+                                    ? ` · ${formatDateTime(post.publishedAt)}`
+                                    : ''}
+                              </span>
+                           </td>
+                           <td className="text-light admin_col_date">
+                              {formatDate(post.updatedAt)}
+                           </td>
+                           <td className="admin_col_actions">
+                              {/* WHY a wrapper: flex must live INSIDE the cell — putting
+                                  display:flex on the <td> itself breaks table-cell layout
+                                  and ejects the buttons out of the table. */}
+                              <div className="admin_actions">
+                                 <button
+                                    className="blog_icon_btn"
+                                    onClick={() => handleTogglePublish(post.id)}
+                                    // Backend togglePublish on a scheduled post publishes it now.
+                                    title={
+                                       status === 'published'
+                                          ? 'Unpublish'
+                                          : status === 'scheduled'
+                                            ? 'Publish now'
+                                            : 'Publish'
+                                    }
+                                 >
+                                    {status === 'published' ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
+                                 </button>
+                                 <button
+                                    className="blog_icon_btn"
+                                    onClick={() => {
+                                       setEditingId(post.id);
+                                       setMode('edit');
+                                    }}
+                                    title="Edit"
+                                 >
+                                    <AiOutlineEdit />
+                                 </button>
+                                 <button
+                                    className="blog_icon_btn blog_icon_btn--danger"
+                                    onClick={() => handleDelete(post.id)}
+                                    title="Delete"
+                                 >
+                                    <AiOutlineDelete />
+                                 </button>
+                              </div>
+                           </td>
+                        </tr>
+                     );
+                  })}
                </tbody>
             </table>
          )}

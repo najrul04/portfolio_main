@@ -22,6 +22,7 @@ interface Post {
    coverImage: string | null;
    sourceUrl: string | null;
    tags: string[] | null;
+   publishedAt: string | null;
    createdAt: string;
    updatedAt: string;
 }
@@ -82,7 +83,7 @@ const BlogPost = () => {
                   transition={{ duration: 0.35, ease: 'easeOut' }}
                >
                   <div className="blog_view_meta">
-                     <span>{formatDate(post.createdAt)}</span>
+                     <span>{formatDate(post.publishedAt ?? post.createdAt)}</span>
                      {post.tags && post.tags.length > 0 && (
                         <div className="blog_tags">
                            {post.tags.map((tag) => (
