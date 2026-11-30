@@ -225,6 +225,27 @@ backend/
   (`cache-and-network`), so a post appears on the next visit after its time;
   only the post page's OG metadata (`app/blog/[slug]/layout.tsx`,
   `revalidate: 300`) can lag up to 5 minutes after go-live.
+- **Admin post editor (2026-11-30):** `PostForm.tsx` is a Substack-style
+  writing mode: a sticky top bar (back arrow, save status at left; Post
+  settings, Preview and the primary action at right), a sticky formatting
+  toolbar, then a borderless auto-growing Title, subtitle (the excerpt) and
+  body (`lib/useAutoGrow.ts`) inside the same card and typography as the
+  published article, so writing looks like the finished post. Slug, tags,
+  original post link and Draft / Publish now / Schedule live in a "Post
+  settings" panel (collapsible below the editor, a sticky side column at
+  1200px+). **Cover image:** `components/blog/CoverImageField.tsx` uploads from
+  the PC (click or drag and drop) through the shared `lib/uploadImage.ts`
+  (same `POST /images` endpoint, 5MB cap and checks the markdown editor uses),
+  with a "use a link instead" fallback. **Local draft autosave:** the form is
+  copied to `localStorage` (`admin_post_draft:<id|new>`, 800ms debounce, also
+  flushed on unmount) and restored with a notice; the copy is cleared on a
+  successful save or discard and put back if a save fails. The admin
+  section panels (Posts / Comments / Testimonials) now stay mounted and are
+  hidden instead of unmounted, so switching tabs never loses an open post.
+  **Posts list:** Published / Scheduled / Drafts sub-tabs with counts (they
+  follow the search); a scheduled post moves to Published once its time
+  passes. Both tab rows support arrow, Home and End keys. The floating
+  bottom dock (`Nav.tsx`) is hidden on `/admin`.
 - **Testimonials:** `components/sections/Testimonials.tsx` merges the static
   `testimonialData` with `approvedTestimonials` from the backend (falls back to
   static only if the backend is down), shows the total count, and a "+" button
@@ -323,6 +344,11 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-11-30** — **Admin writing mode** (branch `56-blog-social`): cover image upload from the PC
+  (drag and drop or picker, shared `lib/uploadImage.ts`), local draft autosave so a post survives a
+  tab switch or reload (admin tabs also stay mounted now), Published / Scheduled / Drafts sub-tabs
+  replacing the wrapping Scheduled badge, Substack-style editor (title, subtitle, body written like
+  the article, Post settings panel), and the dock hidden on `/admin`.
 - **2026-11-30** — **Comment name optional** (branch `56-blog-social`): visitors skipped the
   required name field, so a blank name now posts as "Guest" (backend fallback in `addComment`,
   `CommentInput.name` nullable). Name and email are remembered in the browser's localStorage

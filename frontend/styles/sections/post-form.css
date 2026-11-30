@@ -1,8 +1,326 @@
-.post_form {
+/*
+   Post editor ("writing mode"). The post is written in the same typography
+   and card as the published article (blog.css .blog_view + post-preview.css),
+   so writing looks like the finished post. Chrome around it stays minimal:
+   a sticky top bar, a sticky formatting toolbar (markdown-editor.css) and a
+   "Post settings" panel.
+*/
+
+.post_editor {
+   /* Shared with the sticky toolbar and settings panel so they stack under the bar. */
+   --post-editor-bar-h: 3.5rem;
    display: flex;
    flex-direction: column;
-   gap: 1.5rem;
+   gap: var(--space-4);
 }
+
+/* ── Top bar ───────────────────────────────────────────── */
+
+.post_editor_bar {
+   position: sticky;
+   top: 0;
+   z-index: 20;
+   height: var(--post-editor-bar-h);
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: var(--space-3);
+   background: var(--color-bg-primary);
+   border-bottom: 1px solid var(--color-border);
+}
+
+.post_editor_bar_left {
+   display: flex;
+   align-items: center;
+   gap: var(--space-3);
+   min-width: 0; /* lets the status text truncate instead of pushing the buttons off screen */
+}
+
+.post_editor_bar_right {
+   display: flex;
+   align-items: center;
+   gap: var(--space-2);
+   flex: none;
+}
+
+.post_editor_status {
+   font-size: var(--text-sm);
+   color: var(--color-text-subtle);
+   white-space: nowrap;
+   overflow: hidden;
+   text-overflow: ellipsis;
+}
+
+.post_editor_status.is-saved {
+   color: var(--color-text-muted);
+}
+
+.post_editor_status.is-pending,
+.post_editor_status.is-saving {
+   color: var(--color-accent);
+}
+
+.post_editor_status.is-blocked {
+   color: var(--color-warning);
+}
+
+.post_editor_icon_btn {
+   flex: none;
+   width: 2.4rem;
+   height: 2.4rem;
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-full);
+   color: var(--color-text-muted);
+   font-size: 1.1rem;
+   transition: var(--transition);
+}
+
+.post_editor_icon_btn:hover:not(:disabled) {
+   color: var(--color-text-primary);
+   border-color: var(--color-border-strong);
+   background: var(--color-bg-elevated);
+}
+
+.post_editor_preview_btn,
+.post_editor_primary {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-2);
+   padding: 0.55rem 1rem;
+   font-size: var(--text-sm);
+   white-space: nowrap;
+}
+
+.post_editor .btn:disabled,
+.post_editor button:disabled {
+   opacity: 0.6;
+   cursor: not-allowed;
+}
+
+/* ── Notices ───────────────────────────────────────────── */
+
+.post_editor_notice {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: var(--space-3);
+   padding: var(--space-2) var(--space-4);
+   background: var(--color-accent-soft);
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-md);
+   font-size: var(--text-sm);
+   color: var(--color-text-primary);
+}
+
+.post_editor_text_btn {
+   color: var(--color-accent);
+   font-weight: 500;
+   text-decoration: underline;
+   text-underline-offset: 2px;
+   flex: none;
+}
+
+.post_editor_error {
+   padding: var(--space-2) var(--space-4);
+   border: 1px solid var(--color-danger);
+   border-radius: var(--radius-md);
+   color: var(--color-danger);
+   font-size: var(--text-sm);
+}
+
+/* ── Layout: writing column + settings panel ───────────── */
+
+.post_editor_layout {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr);
+   gap: var(--space-8);
+}
+
+.post_editor_main {
+   min-width: 0;
+}
+
+/* ── Writing surface (inside MarkdownEditor's .md_writing_sheet) ── */
+
+/* Title and subtitle are borderless auto-growing textareas so long text wraps
+   like a real heading. Title matches the article's h1 (post-preview.css). */
+.post_editor_title,
+.post_editor_subtitle {
+   display: block;
+   width: 100%;
+   padding: 0;
+   background: transparent;
+   border: none;
+   resize: none;
+   overflow: hidden;
+   font-family: inherit;
+   overflow-wrap: anywhere;
+   /* Centered like .blog_header_title (blog.css) so toggling Preview doesn't
+      jump; left-aligned on phones below, matching blog.css too. */
+   text-align: center;
+   /* Clear the sticky bar plus the sticky toolbar when focused by failOn(). */
+   scroll-margin-top: calc(var(--post-editor-bar-h) * 2 + var(--space-4));
+}
+
+.post_editor_title {
+   margin: var(--space-6) 0 var(--space-2);
+   font-size: 2rem;
+   font-weight: 600;
+   line-height: 1.3;
+   color: var(--color-primary);
+}
+
+.post_editor_subtitle {
+   margin-bottom: var(--space-6);
+   font-size: var(--text-xl);
+   line-height: 1.5;
+   color: var(--color-light);
+}
+
+.post_editor_title::placeholder,
+.post_editor_subtitle::placeholder {
+   color: var(--color-text-subtle);
+}
+
+/* Screen-reader-only live region for save states that need attention. */
+.post_editor_sr {
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   padding: 0;
+   margin: -1px;
+   overflow: hidden;
+   clip: rect(0, 0, 0, 0);
+   white-space: nowrap;
+   border: 0;
+}
+
+/* ── Preview (same classes as /blog/[slug]) ────────────── */
+
+.post_editor_preview {
+   max-width: 900px;
+   margin: 0 auto;
+}
+
+.post_editor_preview .blog_header_title {
+   margin: var(--space-6) 0 var(--space-2);
+}
+
+.post_editor_preview_subtitle {
+   text-align: center;
+   color: var(--color-light);
+   margin-bottom: var(--space-8);
+}
+
+/* ── Post settings panel ───────────────────────────────── */
+
+.post_editor_settings {
+   min-width: 0;
+   /* The settings button scrolls here; keep the header clear of the sticky bar. */
+   scroll-margin-top: calc(var(--post-editor-bar-h) + var(--space-4));
+   background: var(--color-bg-card);
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-lg);
+}
+
+.post_editor_settings_toggle {
+   width: 100%;
+   display: flex;
+   align-items: center;
+   gap: var(--space-3);
+   padding: var(--space-4) var(--space-4);
+   color: var(--color-text-primary);
+   font-size: var(--text-base);
+   text-align: left;
+}
+
+.post_editor_settings_toggle small {
+   margin-left: auto;
+}
+
+.post_editor_settings_chevron {
+   transition: var(--transition);
+}
+
+.post_editor_settings.is-open .post_editor_settings_chevron {
+   transform: rotate(180deg);
+}
+
+.post_editor_settings_heading {
+   display: none;
+}
+
+.post_editor_settings_body {
+   display: none;
+   flex-direction: column;
+   gap: var(--space-6);
+   padding: 0 var(--space-4) var(--space-4);
+}
+
+.post_editor_settings.is-open .post_editor_settings_body {
+   display: flex;
+}
+
+/* Wide screens: settings sit to the right of the writing column, always open. */
+@media screen and (min-width: 1200px) {
+   .post_editor_layout {
+      grid-template-columns: minmax(0, 1fr) 17rem;
+      align-items: start;
+   }
+
+   .post_editor_settings {
+      position: sticky;
+      top: calc(var(--post-editor-bar-h) + var(--space-4));
+      max-height: calc(100vh - var(--post-editor-bar-h) - var(--space-8));
+      overflow-y: auto;
+   }
+
+   .post_editor_settings_toggle,
+   .post_editor_settings_jump {
+      display: none;
+   }
+
+   .post_editor_settings_heading {
+      display: block;
+      padding: var(--space-4) var(--space-4) var(--space-3);
+      font-size: var(--text-base);
+      color: var(--color-text-primary);
+   }
+
+   .post_editor_settings_body {
+      display: flex;
+   }
+}
+
+@media screen and (max-width: 600px) {
+   .post_editor_title,
+   .post_editor_subtitle,
+   .post_editor_preview_subtitle {
+      text-align: left;
+   }
+
+   .post_editor_title {
+      font-size: 1.6rem;
+   }
+
+   .post_editor_subtitle {
+      font-size: var(--text-lg);
+   }
+
+   /* Icon only on phones so the bar fits on one line. */
+   .post_editor_preview_btn span {
+      display: none;
+   }
+
+   .post_editor_preview_btn {
+      padding: 0.55rem 0.75rem;
+   }
+}
+
+/* ── Shared field helpers ──────────────────────────────── */
 
 .post_form_help {
    margin-top: 0.3rem;
@@ -15,8 +333,8 @@
    flex-direction: column;
    gap: 1rem;
    margin: 0;
-   padding: 1rem 1.2rem;
-   background: var(--color-bg-card);
+   padding: 0.9rem 1rem;
+   background: transparent;
    border: 1px solid var(--color-border);
    border-radius: 0.4rem;
    min-width: 0; /* fieldsets default to min-content width and overflow on phones */
@@ -74,8 +392,147 @@
    font-size: 0.8rem;
 }
 
-.post_form_actions {
+/* ── Cover image field ─────────────────────────────────── */
+
+.cover_field {
+   margin-bottom: var(--space-2);
+}
+
+.cover_field_drop {
    display: flex;
-   justify-content: flex-end;
-   gap: 1rem;
+   flex-direction: column;
+   align-items: center;
+   gap: var(--space-2);
+   padding: var(--space-8) var(--space-4);
+   border: 1px dashed var(--color-border-strong);
+   border-radius: var(--radius-md);
+   text-align: center;
+   color: var(--color-text-muted);
+   transition: var(--transition);
+}
+
+.cover_field_drop.is-drag,
+.cover_field_preview.is-drag {
+   border-color: var(--color-accent);
+   background: var(--color-accent-soft);
+}
+
+.cover_field_icon {
+   font-size: 2rem;
+   color: var(--color-accent);
+}
+
+.cover_field_title {
+   color: var(--color-text-primary);
+   font-weight: 500;
+}
+
+.cover_field_hint {
+   font-size: var(--text-xs);
+   color: var(--color-text-subtle);
+}
+
+.cover_field_upload {
+   padding: 0.55rem 1rem;
+   font-size: var(--text-sm);
+}
+
+.cover_field_link_toggle {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-1);
+   margin-top: var(--space-1);
+   font-size: var(--text-xs);
+   color: var(--color-text-muted);
+   text-decoration: underline;
+   text-underline-offset: 2px;
+}
+
+.cover_field_link_toggle:hover:not(:disabled) {
+   color: var(--color-text-primary);
+}
+
+/* Same size rules as the published cover (.blog_view_cover). */
+.cover_field_preview {
+   position: relative;
+   border: 1px solid var(--color-border);
+   border-radius: 0.4rem;
+   overflow: hidden;
+}
+
+.cover_field_preview img {
+   display: block;
+   width: 100%;
+   max-height: 24rem;
+   object-fit: cover;
+}
+
+.cover_field_actions {
+   position: absolute;
+   top: var(--space-3);
+   right: var(--space-3);
+   display: flex;
+   gap: var(--space-2);
+}
+
+.cover_field_btn {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-1);
+   padding: 0.4rem 0.75rem;
+   border: 1px solid var(--color-border-strong);
+   border-radius: var(--radius-full);
+   background: var(--color-bg-primary);
+   color: var(--color-text-primary);
+   font-size: var(--text-xs);
+   transition: var(--transition);
+}
+
+.cover_field_btn:hover:not(:disabled) {
+   background: var(--color-bg-elevated);
+}
+
+.cover_field_overlay {
+   position: absolute;
+   inset: 0;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   background: var(--color-bg-primary);
+   color: var(--color-text-primary);
+   font-size: var(--text-sm);
+}
+
+.cover_field_link {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: var(--space-2);
+   margin-top: var(--space-3);
+}
+
+.cover_field_link input {
+   flex: 1 1 12rem;
+   min-width: 0;
+   padding: 0.6rem 0.9rem;
+   background: var(--color-bg-card);
+   border: 1px solid var(--color-border-strong);
+   border-radius: 0.4rem;
+   color: var(--color-text-primary);
+   font-size: var(--text-sm);
+}
+
+.cover_field_link input:focus {
+   border-color: var(--color-accent);
+}
+
+.cover_field_link .btn {
+   padding: 0.55rem 1rem;
+   font-size: var(--text-sm);
+}
+
+.cover_field_error {
+   margin-top: var(--space-2);
+   color: var(--color-danger);
+   font-size: var(--text-sm);
 }

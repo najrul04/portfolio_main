@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useQuery, useMutation } from '@apollo/client';
+import { useEffect, useRef, useState } from 'react';
+import { useApolloClient, useQuery, useMutation } from '@apollo/client';
 import {
    AiOutlinePlus,
    AiOutlineDelete,
@@ -11,6 +11,7 @@ import {
    AiOutlineEye,
    AiOutlineEyeInvisible,
    AiOutlineImport,
+   AiOutlineSend,
 } from 'react-icons/ai';
 import { useAuth } from '@/lib/auth-context';
 import { ALL_POSTS, POST_BY_ID } from '@/lib/graphql/queries';
@@ -51,40 +52,92 @@ interface PostByIdResult {
    postById: (PostFormInitial & { id: string }) | null;
 }
 
-const formatDate = (iso: string): string =>
-   new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-   });
+type PostStatus = 'published' | 'scheduled' | 'draft';
 
-const formatDateTime = (iso: string): string =>
-   new Date(iso).toLocaleString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-   });
-
-type PostStatus = 'published' | 'draft' | 'scheduled';
-
-// `scheduled` comes from the server (published && publishedAt > now at fetch
-// time), so a list left open past the go-live time still says Scheduled until
-// the next refetch. Good enough for an admin table.
-const statusOf = (post: AdminPost): PostStatus => {
+// Status is computed here from published + publishedAt against a clock that
+// ticks every 30s (see AdminPanel), NOT from the server's `scheduled` flag.
+// WHY: the server flag is frozen at fetch time, so a scheduled post would sit
+// under Scheduled after it went live until a reload. The public blog filters on
+// publishedAt <= now the same way, so this matches what visitors see.
+// The server flag still gates it: a post the server already counts as live
+// stays Published even if this machine's clock runs a little behind (e.g.
+// right after "Publish now", where publishedAt is the server's now).
+const statusOf = (post: AdminPost, now: number): PostStatus => {
    if (!post.published) return 'draft';
-   return post.scheduled ? 'scheduled' : 'published';
+   if (post.scheduled && post.publishedAt && new Date(post.publishedAt).getTime() > now) return 'scheduled';
+   return 'published';
 };
 
-const STATUS_LABEL: Record<PostStatus, string> = {
+const STATUS_TABS: { id: PostStatus; label: string; empty: string; emptyHint: string }[] = [
+   {
+      id: 'published',
+      label: 'Published',
+      empty: 'No published posts',
+      emptyHint: 'Posts you publish, and scheduled posts once they go live, show up here.',
+   },
+   {
+      id: 'scheduled',
+      label: 'Scheduled',
+      empty: 'No scheduled posts',
+      emptyHint: 'Pick Schedule when saving a post to queue it for later.',
+   },
+   {
+      id: 'draft',
+      label: 'Drafts',
+      empty: 'No drafts',
+      emptyHint: 'Click New post to start one.',
+   },
+];
+
+// "Dec 1, 9:00 PM". The year only shows when it is not this year, which keeps
+// the cell short enough to stay on one line.
+const formatCompact = (iso: string, now: number, withTime: boolean): string => {
+   const d = new Date(iso);
+   const sameYear = d.getFullYear() === new Date(now).getFullYear();
+   return d.toLocaleString(undefined, {
+      year: sameYear ? undefined : 'numeric',
+      month: 'short',
+      day: 'numeric',
+      ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}),
+   });
+};
+
+const relativeFormatter =
+   typeof Intl !== 'undefined' && 'RelativeTimeFormat' in Intl
+      ? new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+      : null;
+
+// "in 21 hours", "tomorrow", "in 3 weeks". Picks the largest unit that still
+// reads naturally; no date library needed.
+const formatRelative = (iso: string, now: number): string => {
+   if (!relativeFormatter) return '';
+   const diffSec = (new Date(iso).getTime() - now) / 1000;
+   const abs = Math.abs(diffSec);
+   const MIN = 60;
+   const HOUR = 60 * MIN;
+   const DAY = 24 * HOUR;
+   if (abs < HOUR) return relativeFormatter.format(Math.round(diffSec / MIN) || (diffSec >= 0 ? 1 : -1), 'minute');
+   if (abs < DAY) return relativeFormatter.format(Math.round(diffSec / HOUR), 'hour');
+   if (abs < 14 * DAY) return relativeFormatter.format(Math.round(diffSec / DAY), 'day');
+   if (abs < 60 * DAY) return relativeFormatter.format(Math.round(diffSec / (7 * DAY)), 'week');
+   return relativeFormatter.format(Math.round(diffSec / (30 * DAY)), 'month');
+};
+
+// The date that column shows, and the key each tab sorts by.
+const dateFor = (post: AdminPost, status: PostStatus): string => {
+   if (status === 'draft') return post.updatedAt;
+   return post.publishedAt ?? post.createdAt;
+};
+
+const DATE_HEADING: Record<PostStatus, string> = {
    published: 'Published',
-   draft: 'Draft',
-   scheduled: 'Scheduled',
+   scheduled: 'Goes live',
+   draft: 'Last edited',
 };
 
-// Three-mode container: list | new | edit. Same pattern as the old Blog.jsx,
-// but now backed by GraphQL mutations and gated by auth.
+// Admin sections. All three panels stay mounted and the inactive ones are
+// hidden. WHY: rendering only the active one unmounted the Posts panel on a tab
+// switch, which threw away a half-written post in the open editor.
 type AdminSection = 'posts' | 'comments' | 'testimonials';
 
 const SECTIONS: { id: AdminSection; label: string; heading: string }[] = [
@@ -93,9 +146,41 @@ const SECTIONS: { id: AdminSection; label: string; heading: string }[] = [
    { id: 'testimonials', label: 'Testimonials', heading: 'Manage Testimonials' },
 ];
 
+// Operation names refetched when a section is shown again. Remounting used to
+// refresh these lists for free; now that panels stay mounted we ask for it.
+const SECTION_QUERIES: Partial<Record<AdminSection, string>> = {
+   comments: 'AdminComments',
+   testimonials: 'Testimonials',
+};
+
+// Arrow/Home/End keys for a role="tablist" with roving tabIndex (only the
+// active tab is in the Tab order, so the rest are reached with the arrows).
+const tabListKeys =
+   <T extends string>(ids: readonly T[], current: T, select: (id: T) => void, idPrefix: string) =>
+   (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const i = ids.indexOf(current);
+      let next: number;
+      if (e.key === 'ArrowRight') next = (i + 1) % ids.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + ids.length) % ids.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = ids.length - 1;
+      else return;
+      e.preventDefault();
+      select(ids[next]);
+      document.getElementById(`${idPrefix}${ids[next]}`)?.focus();
+   };
+
 const Admin = () => {
    const { isAuthenticated, email, logout } = useAuth();
    const [section, setSection] = useState<AdminSection>('posts');
+   const client = useApolloClient();
+
+   const showSection = (id: AdminSection) => {
+      if (id === section) return;
+      setSection(id);
+      const op = SECTION_QUERIES[id];
+      if (op) void client.refetchQueries({ include: [op] }).catch(() => {});
+   };
 
    if (!isAuthenticated) {
       return (
@@ -117,23 +202,60 @@ const Admin = () => {
       <section className="admin_section">
          <div className="admin_container">
             <AdminHeader email={email} onLogout={logout} section={section} />
-            <div className="admin_tabs" role="tablist" aria-label="Admin sections">
+            <div
+               className="admin_tabs"
+               role="tablist"
+               aria-label="Admin sections"
+               onKeyDown={tabListKeys(
+                  SECTIONS.map((t) => t.id),
+                  section,
+                  showSection,
+                  'admin-tab-',
+               )}
+            >
                {SECTIONS.map(({ id, label }) => (
                   <button
                      key={id}
+                     id={`admin-tab-${id}`}
                      type="button"
                      role="tab"
                      aria-selected={section === id}
+                     aria-controls={`admin-panel-${id}`}
+                     tabIndex={section === id ? 0 : -1}
                      className={`admin_tab ${section === id ? 'active' : ''}`}
-                     onClick={() => setSection(id)}
+                     onClick={() => showSection(id)}
                   >
                      {label}
                   </button>
                ))}
             </div>
-            {section === 'posts' && <AdminPanel />}
-            {section === 'comments' && <CommentsPanel />}
-            {section === 'testimonials' && <TestimonialsPanel />}
+            <div
+               id="admin-panel-posts"
+               role="tabpanel"
+               aria-labelledby="admin-tab-posts"
+               className="admin_panel"
+               hidden={section !== 'posts'}
+            >
+               <AdminPanel active={section === 'posts'} />
+            </div>
+            <div
+               id="admin-panel-comments"
+               role="tabpanel"
+               aria-labelledby="admin-tab-comments"
+               className="admin_panel"
+               hidden={section !== 'comments'}
+            >
+               <CommentsPanel />
+            </div>
+            <div
+               id="admin-panel-testimonials"
+               role="tabpanel"
+               aria-labelledby="admin-tab-testimonials"
+               className="admin_panel"
+               hidden={section !== 'testimonials'}
+            >
+               <TestimonialsPanel />
+            </div>
          </div>
       </section>
    );
@@ -162,22 +284,34 @@ const AdminHeader = ({ email, onLogout, section }: AdminHeaderProps) => (
    </header>
 );
 
+// Three-mode container: list | new | edit, backed by GraphQL mutations.
 type AdminMode = 'list' | 'new' | 'edit';
-type StatusFilter = 'all' | PostStatus;
 
-const AdminPanel = () => {
+const AdminPanel = ({ active }: { active: boolean }) => {
    const [mode, setMode] = useState<AdminMode>('list');
    const [editingId, setEditingId] = useState<string | null>(null);
    const [showImport, setShowImport] = useState(false);
 
-   // List filters — client-side. WHY: the admin list is small (all posts are
+   // List filters, client-side. WHY: the admin list is small (all posts are
    // already fetched for the table), so filtering in the browser is instant
    // and needs no new GraphQL surface.
    const [query, setQuery] = useState('');
-   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+   const [statusTab, setStatusTab] = useState<PostStatus>('published');
 
-   // List query — admin sees drafts too. cache-and-network (default policy)
-   // means stale data shows immediately while a fresh fetch refills.
+   // Clock for the client-side status. Ticks every 30s while the list is on
+   // screen, so a scheduled post slides into Published on its own.
+   const [now, setNow] = useState(() => Date.now());
+   const listVisible = active && mode === 'list';
+   useEffect(() => {
+      if (!listVisible) return;
+      setNow(Date.now()); // catch up right away after being hidden
+      const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+      return () => window.clearInterval(timer);
+   }, [listVisible]);
+
+   // List query, admin sees drafts too. Skipped while the editor is open (the
+   // panel stays mounted behind other tabs now, so `mode` is the gate, not
+   // whether the panel is visible).
    const {
       data: listData,
       loading: listLoading,
@@ -185,7 +319,16 @@ const AdminPanel = () => {
       refetch: refetchList,
    } = useQuery<AllPostsResult>(ALL_POSTS, { skip: mode !== 'list' });
 
-   // Edit mode — fetch a single post by id to pre-fill the form.
+   // Coming back to the Posts tab used to remount and refetch. Keep that
+   // freshness: refetch when the list becomes visible again (not on first
+   // mount, the query is already loading then).
+   const wasVisible = useRef(listVisible);
+   useEffect(() => {
+      if (listVisible && !wasVisible.current && mode === 'list') void refetchList().catch(() => {});
+      wasVisible.current = listVisible;
+   }, [listVisible, mode, refetchList]);
+
+   // Edit mode: fetch a single post by id to pre-fill the form.
    const {
       data: editData,
       loading: editLoading,
@@ -244,10 +387,12 @@ const AdminPanel = () => {
    const handleTogglePublish = async (id: string) => {
       try {
          await togglePublish({ variables: { id } });
-         // togglePublish returns { id, published } — Apollo writes that into
-         // the cache, but ALL_POSTS includes it too. Refetch to keep order
-         // accurate after publish state changes.
+         // togglePublish returns { id, published }. Apollo writes that into
+         // the cache, but publishedAt may have changed too (Publish now on a
+         // scheduled post sets it to now). Refetch so the row lands in the
+         // right sub-tab.
          await refetchList();
+         setNow(Date.now());
       } catch (err) {
          window.alert(`Couldn't toggle: ${err instanceof Error ? err.message : 'Unknown error'}`);
       }
@@ -255,26 +400,25 @@ const AdminPanel = () => {
 
    if (mode === 'new') {
       return (
-         <>
-            <button className="btn admin_back_btn" onClick={goList}>
-               <AiOutlineArrowLeft /> Back to posts
-            </button>
-            <PostForm
-               onSubmit={handleCreate}
-               onCancel={goList}
-               submitting={creating}
-               submitLabel="Save post"
-            />
-         </>
+         <PostForm
+            onSubmit={handleCreate}
+            onCancel={goList}
+            submitting={creating}
+            submitLabel="Save post"
+         />
       );
    }
 
    if (mode === 'edit') {
       return (
          <>
-            <button className="btn admin_back_btn" onClick={goList}>
-               <AiOutlineArrowLeft /> Back to posts
-            </button>
+            {/* PostForm has its own back arrow in its top bar; this one is only
+                for the loading/error states where the form isn't shown. */}
+            {!editData?.postById && (
+               <button className="btn admin_back_btn" onClick={goList}>
+                  <AiOutlineArrowLeft /> Back to posts
+               </button>
+            )}
             {editLoading && <p className="text-light">Loading post…</p>}
             {editError && <div className="admin_error">Couldn&apos;t load that post.</div>}
             {editData?.postById && (
@@ -294,15 +438,26 @@ const AdminPanel = () => {
    const posts = listData?.allPosts ?? [];
 
    const q = query.trim().toLowerCase();
-   const visiblePosts = posts.filter((post) => {
-      const matchesQuery =
+   const matching = posts.filter(
+      (post) =>
          !q ||
          post.title.toLowerCase().includes(q) ||
          post.slug.toLowerCase().includes(q) ||
-         (post.tags ?? []).some((tag) => tag.toLowerCase().includes(q));
-      const matchesStatus = statusFilter === 'all' || statusFilter === statusOf(post);
-      return matchesQuery && matchesStatus;
-   });
+         (post.tags ?? []).some((tag) => tag.toLowerCase().includes(q)),
+   );
+
+   // Bucket once so the sub-tab counts and the table agree. Counts follow the
+   // search, so a search shows at a glance which sub-tab holds the matches.
+   const buckets: Record<PostStatus, AdminPost[]> = { published: [], scheduled: [], draft: [] };
+   for (const post of matching) buckets[statusOf(post, now)].push(post);
+
+   const time = (iso: string) => new Date(iso).getTime();
+   const tabPosts = [...buckets[statusTab]].sort((a, b) =>
+      statusTab === 'scheduled'
+         ? time(dateFor(a, 'scheduled')) - time(dateFor(b, 'scheduled')) // soonest first
+         : time(dateFor(b, statusTab)) - time(dateFor(a, statusTab)), // newest first
+   );
+   const tabInfo = STATUS_TABS.find((t) => t.id === statusTab)!;
 
    return (
       <>
@@ -316,20 +471,6 @@ const AdminPanel = () => {
                   onChange={(e) => setQuery(e.target.value)}
                   aria-label="Search posts"
                />
-               {/* Wrapper draws the custom dropdown chevron (see admin.css) */}
-               <span className="admin_select_wrap">
-                  <select
-                     className="admin_filter_select"
-                     value={statusFilter}
-                     onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                     aria-label="Filter by status"
-                  >
-                     <option value="all">All statuses</option>
-                     <option value="published">Published</option>
-                     <option value="scheduled">Scheduled</option>
-                     <option value="draft">Drafts</option>
-                  </select>
-               </span>
             </div>
             <div className="admin_toolbar_end">
                <button
@@ -352,83 +493,105 @@ const AdminPanel = () => {
             />
          )}
 
-         {listLoading && <p className="text-light">Loading posts…</p>}
-         {listError && (
-            <div className="admin_error">
-               Couldn&apos;t load posts.{' '}
-               {listError.message?.includes('Not authenticated')
-                  ? 'Your session expired. Please sign in again.'
-                  : 'Check that the backend is running.'}
-            </div>
-         )}
+         <div
+            className="admin_segments"
+            role="tablist"
+            aria-label="Post status"
+            onKeyDown={tabListKeys(
+               STATUS_TABS.map((t) => t.id),
+               statusTab,
+               setStatusTab,
+               'admin-posts-tab-',
+            )}
+         >
+            {STATUS_TABS.map(({ id, label }) => (
+               <button
+                  key={id}
+                  id={`admin-posts-tab-${id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={statusTab === id}
+                  aria-controls="admin-posts-list"
+                  tabIndex={statusTab === id ? 0 : -1}
+                  className={`admin_segment ${statusTab === id ? 'active' : ''}`}
+                  onClick={() => setStatusTab(id)}
+               >
+                  {label}
+                  <span className="admin_segment_count">{buckets[id].length}</span>
+               </button>
+            ))}
+         </div>
 
-         {!listLoading && !listError && posts.length === 0 && (
-            <div className="blog_empty">
-               <h3>No posts yet</h3>
-               <p>Click <b>New post</b> to write your first one.</p>
-            </div>
-         )}
+         <div id="admin-posts-list" role="tabpanel" aria-labelledby={`admin-posts-tab-${statusTab}`}>
+            {listLoading && posts.length === 0 && <p className="text-light">Loading posts…</p>}
+            {listError && (
+               <div className="admin_error">
+                  Couldn&apos;t load posts.{' '}
+                  {listError.message?.includes('Not authenticated')
+                     ? 'Your session expired. Please sign in again.'
+                     : 'Check that the backend is running.'}
+               </div>
+            )}
 
-         {!listLoading && !listError && posts.length > 0 && visiblePosts.length === 0 && (
-            <div className="blog_empty">
-               <h3>No matching posts</h3>
-               <p>Try a different search or status filter.</p>
-            </div>
-         )}
+            {!listLoading && !listError && posts.length === 0 && (
+               <div className="blog_empty">
+                  <h3>No posts yet</h3>
+                  <p>Click <b>New post</b> to write your first one.</p>
+               </div>
+            )}
 
-         {visiblePosts.length > 0 && (
-            <table className="admin_table">
-               <thead>
-                  <tr>
-                     <th className="admin_col_num">#</th>
-                     <th>Title</th>
-                     <th className="admin_col_status">Status</th>
-                     <th className="admin_col_date">Updated</th>
-                     <th className="admin_col_actions">Actions</th>
-                  </tr>
-               </thead>
-               <tbody>
-                  {visiblePosts.map((post) => {
-                     const status = statusOf(post);
-                     return (
+            {!listError && posts.length > 0 && tabPosts.length === 0 && (
+               <div className="blog_empty">
+                  <h3>{q ? `No matching ${tabInfo.label.toLowerCase()}` : tabInfo.empty}</h3>
+                  <p>{q ? 'Try a different search, or check the other tabs.' : tabInfo.emptyHint}</p>
+               </div>
+            )}
+
+            {tabPosts.length > 0 && (
+               <table className="admin_table">
+                  <thead>
+                     <tr>
+                        <th className="admin_col_num">#</th>
+                        <th>Title</th>
+                        <th className="admin_col_date">{DATE_HEADING[statusTab]}</th>
+                        <th className="admin_col_actions">Actions</th>
+                     </tr>
+                  </thead>
+                  <tbody>
+                     {tabPosts.map((post) => (
                         <tr key={post.id}>
-                           {/* DB creation-order number (not the row index) — stays
+                           {/* DB creation-order number (not the row index), stays
                                stable under filtering and across deletions. */}
                            <td className="admin_col_num text-light">{post.number}</td>
                            <td>
                               <div className="admin_post_title">{post.title}</div>
                               <div className="admin_post_slug text-light">/{post.slug}</div>
                            </td>
-                           <td>
-                              <span className={`admin_status admin_status--${status}`}>
-                                 {STATUS_LABEL[status]}
-                                 {status === 'scheduled' && post.publishedAt
-                                    ? ` · ${formatDateTime(post.publishedAt)}`
-                                    : ''}
-                              </span>
-                           </td>
-                           <td className="text-light admin_col_date">
-                              {formatDate(post.updatedAt)}
+                           <td className="admin_col_date">
+                              {statusTab === 'scheduled' ? (
+                                 <>
+                                    <div className="admin_date_main">
+                                       {formatCompact(dateFor(post, 'scheduled'), now, true)}
+                                    </div>
+                                    <div className="admin_date_hint text-light">
+                                       {formatRelative(dateFor(post, 'scheduled'), now)}
+                                    </div>
+                                 </>
+                              ) : (
+                                 <span className="admin_date_main text-light">
+                                    {formatCompact(dateFor(post, statusTab), now, false)}
+                                 </span>
+                              )}
                            </td>
                            <td className="admin_col_actions">
-                              {/* WHY a wrapper: flex must live INSIDE the cell — putting
+                              {/* WHY a wrapper: flex must live INSIDE the cell. Putting
                                   display:flex on the <td> itself breaks table-cell layout
                                   and ejects the buttons out of the table. */}
                               <div className="admin_actions">
-                                 <button
-                                    className="blog_icon_btn"
+                                 <PublishButton
+                                    status={statusTab}
                                     onClick={() => handleTogglePublish(post.id)}
-                                    // Backend togglePublish on a scheduled post publishes it now.
-                                    title={
-                                       status === 'published'
-                                          ? 'Unpublish'
-                                          : status === 'scheduled'
-                                            ? 'Publish now'
-                                            : 'Publish'
-                                    }
-                                 >
-                                    {status === 'published' ? <AiOutlineEyeInvisible /> : <AiOutlineEye />}
-                                 </button>
+                                 />
                                  <button
                                     className="blog_icon_btn"
                                     onClick={() => {
@@ -436,6 +599,7 @@ const AdminPanel = () => {
                                        setMode('edit');
                                     }}
                                     title="Edit"
+                                    aria-label="Edit"
                                  >
                                     <AiOutlineEdit />
                                  </button>
@@ -443,18 +607,32 @@ const AdminPanel = () => {
                                     className="blog_icon_btn blog_icon_btn--danger"
                                     onClick={() => handleDelete(post.id)}
                                     title="Delete"
+                                    aria-label="Delete"
                                  >
                                     <AiOutlineDelete />
                                  </button>
                               </div>
                            </td>
                         </tr>
-                     );
-                  })}
-               </tbody>
-            </table>
-         )}
+                     ))}
+                  </tbody>
+               </table>
+            )}
+         </div>
       </>
+   );
+};
+
+// One toggle, three meanings. The backend togglePublish on a scheduled post
+// publishes it now (publishedAt becomes now), so it moves to Published.
+const PublishButton = ({ status, onClick }: { status: PostStatus; onClick: () => void }) => {
+   const label = status === 'published' ? 'Unpublish' : status === 'scheduled' ? 'Publish now' : 'Publish';
+   const icon =
+      status === 'published' ? <AiOutlineEyeInvisible /> : status === 'scheduled' ? <AiOutlineSend /> : <AiOutlineEye />;
+   return (
+      <button className="blog_icon_btn" onClick={onClick} title={label} aria-label={label}>
+         {icon}
+      </button>
    );
 };
 

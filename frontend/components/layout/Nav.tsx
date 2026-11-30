@@ -152,10 +152,11 @@ const Nav = () => {
    // Hide the bottom dock on the blog and the resume viewer. Both have their
    // own back link; the dock just adds visual noise and overlaps the content
    // (it floated right over the PDF on /resume).
-   // (Admin keeps its own floating top-right pill instead of the dock.)
+   // Admin hides it too: it floated over the post editor and the posts table,
+   // and admin has its own header pill for navigation.
    // MUST live below all hooks — early-returning before useEffect violates the
    // Rules of Hooks and crashes the whole tree on route change.
-   if (pathname.startsWith('/blog') || pathname === '/resume') return null;
+   if (pathname.startsWith('/blog') || pathname === '/resume' || pathname.startsWith('/admin')) return null;
 
    // Section links use href="/#section" so they work from any route:
    // on the home page the browser scrolls to the anchor; on /blog it navigates

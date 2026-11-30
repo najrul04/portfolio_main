@@ -175,3 +175,87 @@
    gap: 0.6rem;
    margin-top: 0.4rem;
 }
+
+/* ── Writing variant (PostForm "writing mode") ─────────── */
+
+/* No box and, crucially, no overflow:hidden. Any overflow other than visible
+   on an ancestor would stop the toolbar below from sticking. */
+.md_editor--writing {
+   border: none;
+   border-radius: 0;
+   background: transparent;
+   overflow: visible;
+}
+
+/* Sticks right under PostForm's top bar (--post-editor-bar-h is set there). */
+.md_toolbar--sticky {
+   position: sticky;
+   top: var(--post-editor-bar-h, 0);
+   z-index: 15;
+   justify-content: center;
+   align-items: center;
+   /* One row that scrolls sideways on phones instead of wrapping into a tall block. */
+   flex-wrap: nowrap;
+   overflow-x: auto;
+   padding: var(--space-2) 0;
+   background: var(--color-bg-primary);
+   border-bottom: 1px solid var(--color-border);
+}
+
+.md_toolbar--sticky button,
+.md_toolbar--sticky .md_toolbar_sep {
+   flex: none;
+}
+
+.md_toolbar button:disabled {
+   opacity: 0.5;
+   cursor: not-allowed;
+}
+
+.md_toolbar_status {
+   flex: none;
+   margin-left: var(--space-2);
+   font-size: var(--text-xs);
+   color: var(--color-text-muted);
+   white-space: nowrap;
+}
+
+/* The page itself: same card as the published post (.blog_view in blog.css). */
+.md_writing_sheet {
+   max-width: 900px;
+   margin: var(--space-6) auto 0;
+   padding: 2rem 2.5rem;
+   background: var(--color-bg-variant);
+   border: 1px solid var(--color-border);
+   border-radius: 0.6rem;
+}
+
+/* Body typography mirrors .post_preview (post-preview.css) so the draft reads
+   like the article. Height is driven by useAutoGrow, so no resize handle. */
+.md_textarea--writing {
+   display: block;
+   min-height: 16rem;
+   padding: 0;
+   resize: none;
+   overflow: hidden;
+   font-family: inherit;
+   font-size: 1rem;
+   line-height: 1.75;
+   color: var(--color-white);
+   /* Keep the caret clear of PostForm's sticky bar and toolbar when focused. */
+   scroll-margin-top: calc(var(--post-editor-bar-h, 0px) * 2 + var(--space-4));
+}
+
+.md_textarea--writing::placeholder {
+   color: var(--color-text-subtle);
+}
+
+@media screen and (max-width: 600px) {
+   .md_writing_sheet {
+      padding: 1.5rem 1rem;
+   }
+
+   .md_toolbar--sticky {
+      justify-content: flex-start;
+   }
+}

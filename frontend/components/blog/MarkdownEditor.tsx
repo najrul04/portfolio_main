@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useCallback, lazy, Suspense } from 'react';
+import { useRef, useState, useCallback, lazy, Suspense, type ReactNode, type RefObject } from 'react';
 import {
    AiOutlineBold,
    AiOutlineItalic,
@@ -12,20 +12,13 @@ import {
 } from 'react-icons/ai';
 import { BiHeading } from 'react-icons/bi';
 import { RiDoubleQuotesL } from 'react-icons/ri';
+import { uploadImage, validateImageFile } from '@/lib/uploadImage';
+import { useAutoGrow } from '@/lib/useAutoGrow';
 
 // Preview is loaded lazily so react-markdown + remark-gfm (~55kb gzipped)
 // only ship to users who actually toggle preview. The /blog list and the
 // editor's "Write" tab stay fast for everyone else.
 const PostPreview = lazy(() => import('./PostPreview'));
-
-// Server-side cap — must match MAX_UPLOAD_BYTES in backend/src/routes/images.ts.
-// At 5MB we can still embed photos straight from a phone without resizing.
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-
-// REST base URL for image upload/serve. Separate from NEXT_PUBLIC_GRAPHQL_URL because
-// they're different protocols on the same host (GraphQL on /graphql, REST on /images).
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-const AUTH_TOKEN_KEY = 'auth_token';
 
 interface EditResult {
    newValue: string;
@@ -43,6 +36,19 @@ interface MarkdownEditorProps {
    onChange: (value: string) => void;
    placeholder?: string;
    minRows?: number;
+   // 'classic' = boxed editor with Write/Preview tabs (original look).
+   // 'writing' = distraction-free page: sticky toolbar, then `header` (cover,
+   // title, subtitle) and an auto-growing borderless body styled like the article.
+   variant?: 'classic' | 'writing';
+   header?: ReactNode;
+   // Writing variant only: true while the parent shows its own preview, so the
+   // auto-grow re-measures when the (hidden) textarea becomes visible again.
+   paused?: boolean;
+   disabled?: boolean;
+   // Accessible name for the body textarea (it has no visible label in writing mode).
+   textareaLabel?: string;
+   // Lets the parent focus the body (e.g. Enter in the subtitle jumps to it).
+   textareaRef?: RefObject<HTMLTextAreaElement>;
 }
 
 // Wraps the user's selection (or the cursor position) with `before` and `after`.
@@ -83,39 +89,22 @@ const prefixLines = (textarea: HTMLTextAreaElement, prefix: string): EditResult 
    return { newValue, newSelectionStart, newSelectionEnd };
 };
 
-// Uploads to backend `POST /images` and returns the public URL of the stored image.
-// Throws on auth failure, size limit, network, or non-image mimetype.
-const uploadImage = async (file: File): Promise<string> => {
-   const token = localStorage.getItem(AUTH_TOKEN_KEY);
-   if (!token) {
-      throw new Error('You must be signed in to upload images.');
-   }
-
-   const formData = new FormData();
-   formData.append('image', file);
-
-   const res = await fetch(`${API_BASE}/images`, {
-      method: 'POST',
-      // NOTE: do NOT set Content-Type manually — the browser sets multipart/form-data
-      // with the correct boundary string when we pass FormData. Manually setting it
-      // breaks the boundary and the server rejects.
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-   });
-
-   if (!res.ok) {
-      const errBody = await res
-         .json()
-         .catch(() => ({ error: `HTTP ${res.status}` }));
-      throw new Error(errBody.error || `Upload failed (${res.status})`);
-   }
-
-   const data = await res.json();
-   return data.url;
-};
-
-const MarkdownEditor = ({ value, onChange, placeholder, minRows = 14 }: MarkdownEditorProps) => {
-   const textareaRef = useRef<HTMLTextAreaElement>(null);
+const MarkdownEditor = ({
+   value,
+   onChange,
+   placeholder,
+   minRows = 14,
+   variant = 'classic',
+   header,
+   paused = false,
+   disabled = false,
+   textareaLabel,
+   textareaRef: externalTextareaRef,
+}: MarkdownEditorProps) => {
+   const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
+   const textareaRef = externalTextareaRef ?? internalTextareaRef;
+   const isWriting = variant === 'writing';
+   useAutoGrow(textareaRef, value, isWriting && !paused);
    const fileInputRef = useRef<HTMLInputElement>(null);
    const [tab, setTab] = useState<'write' | 'preview'>('write');
    const [imageDialog, setImageDialog] = useState<ImageDialogState | null>(null);
@@ -187,15 +176,9 @@ const MarkdownEditor = ({ value, onChange, placeholder, minRows = 14 }: Markdown
 
    const handleFile = async (file: File | undefined) => {
       if (!file) return;
-      if (!file.type.startsWith('image/')) {
-         window.alert('Please pick an image file.');
-         return;
-      }
-      if (file.size > MAX_UPLOAD_BYTES) {
-         window.alert(
-            `Image is too large (${(file.size / 1024 / 1024).toFixed(1)}MB). ` +
-               `Max ${MAX_UPLOAD_BYTES / 1024 / 1024}MB. Compress it first or use a URL instead.`
-         );
+      const invalid = validateImageFile(file);
+      if (invalid) {
+         window.alert(invalid);
          return;
       }
 
@@ -212,6 +195,10 @@ const MarkdownEditor = ({ value, onChange, placeholder, minRows = 14 }: Markdown
 
    const submitImageDialog = (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      // This dialog renders inside PostForm's <form>, and React synthetic submit
+      // events bubble through the component tree. Without this, pressing Insert
+      // would also submit (and save) the whole post.
+      e.stopPropagation();
       if (!imageDialog?.url) return;
       insertImageMarkdown(imageDialog.url, imageDialog.alt || '');
       setImageDialog(null);
@@ -230,102 +217,134 @@ const MarkdownEditor = ({ value, onChange, placeholder, minRows = 14 }: Markdown
       }
    };
 
-   return (
-      <div className="md_editor">
-         <div className="md_editor_tabs" role="tablist">
-            <button
-               type="button"
-               role="tab"
-               aria-selected={tab === 'write'}
-               className={tab === 'write' ? 'active' : ''}
-               onClick={() => setTab('write')}
-            >
-               Write
-            </button>
-            <button
-               type="button"
-               role="tab"
-               aria-selected={tab === 'preview'}
-               className={tab === 'preview' ? 'active' : ''}
-               onClick={() => setTab('preview')}
-            >
-               Preview
-            </button>
-         </div>
+   const toolbar = (
+      <div
+         className={`md_toolbar ${isWriting ? 'md_toolbar--sticky' : ''}`}
+         role="toolbar"
+         aria-label="Formatting"
+      >
+         <button type="button" title="Heading 1" aria-label="Heading 1" onClick={command('h1')} disabled={disabled}>
+            <BiHeading /><sub>1</sub>
+         </button>
+         <button type="button" title="Heading 2" aria-label="Heading 2" onClick={command('h2')} disabled={disabled}>
+            <BiHeading /><sub>2</sub>
+         </button>
+         <button type="button" title="Heading 3" aria-label="Heading 3" onClick={command('h3')} disabled={disabled}>
+            <BiHeading /><sub>3</sub>
+         </button>
+         <span className="md_toolbar_sep" />
+         <button type="button" title="Bold (Ctrl/⌘ B)" aria-label="Bold" onClick={command('bold')} disabled={disabled}>
+            <AiOutlineBold />
+         </button>
+         <button type="button" title="Italic (Ctrl/⌘ I)" aria-label="Italic" onClick={command('italic')} disabled={disabled}>
+            <AiOutlineItalic />
+         </button>
+         <button type="button" title="Inline code" aria-label="Inline code" onClick={command('code')} disabled={disabled}>
+            <AiOutlineCode />
+         </button>
+         <span className="md_toolbar_sep" />
+         <button type="button" title="Bulleted list" aria-label="Bulleted list" onClick={command('ul')} disabled={disabled}>
+            <AiOutlineUnorderedList />
+         </button>
+         <button type="button" title="Numbered list" aria-label="Numbered list" onClick={command('ol')} disabled={disabled}>
+            <AiOutlineOrderedList />
+         </button>
+         <button type="button" title="Quote" aria-label="Quote" onClick={command('quote')} disabled={disabled}>
+            <RiDoubleQuotesL />
+         </button>
+         <span className="md_toolbar_sep" />
+         <button type="button" title="Link" aria-label="Link" onClick={command('link')} disabled={disabled}>
+            <AiOutlineLink />
+         </button>
+         <button
+            type="button"
+            title="Image"
+            aria-label="Insert image"
+            onClick={() => setImageDialog({ url: '', alt: '' })}
+            disabled={disabled || uploading}
+         >
+            <AiOutlinePicture />
+         </button>
+         {uploading && (
+            <span className="md_toolbar_status" role="status">
+               Uploading image…
+            </span>
+         )}
+      </div>
+   );
 
-         {tab === 'write' && (
+   const textarea = (
+      <textarea
+         ref={textareaRef}
+         className={isWriting ? 'md_textarea md_textarea--writing' : 'md_textarea'}
+         value={value}
+         onChange={(e) => onChange(e.target.value)}
+         onKeyDown={handleKeyDown}
+         // Writing mode starts small and grows with the text (useAutoGrow).
+         rows={isWriting ? 8 : minRows}
+         placeholder={placeholder}
+         aria-label={textareaLabel}
+         disabled={disabled}
+      />
+   );
+
+   return (
+      <div className={isWriting ? 'md_editor md_editor--writing' : 'md_editor'}>
+         {isWriting ? (
             <>
-               <div className="md_toolbar" role="toolbar" aria-label="Formatting">
-                  <button type="button" title="Heading 1" onClick={command('h1')}>
-                     <BiHeading /><sub>1</sub>
-                  </button>
-                  <button type="button" title="Heading 2" onClick={command('h2')}>
-                     <BiHeading /><sub>2</sub>
-                  </button>
-                  <button type="button" title="Heading 3" onClick={command('h3')}>
-                     <BiHeading /><sub>3</sub>
-                  </button>
-                  <span className="md_toolbar_sep" />
-                  <button type="button" title="Bold (Ctrl/⌘ B)" onClick={command('bold')}>
-                     <AiOutlineBold />
-                  </button>
-                  <button type="button" title="Italic (Ctrl/⌘ I)" onClick={command('italic')}>
-                     <AiOutlineItalic />
-                  </button>
-                  <button type="button" title="Inline code" onClick={command('code')}>
-                     <AiOutlineCode />
-                  </button>
-                  <span className="md_toolbar_sep" />
-                  <button type="button" title="Bulleted list" onClick={command('ul')}>
-                     <AiOutlineUnorderedList />
-                  </button>
-                  <button type="button" title="Numbered list" onClick={command('ol')}>
-                     <AiOutlineOrderedList />
-                  </button>
-                  <button type="button" title="Quote" onClick={command('quote')}>
-                     <RiDoubleQuotesL />
-                  </button>
-                  <span className="md_toolbar_sep" />
-                  <button type="button" title="Link" onClick={command('link')}>
-                     <AiOutlineLink />
+               {toolbar}
+               <div className="md_writing_sheet">
+                  {header}
+                  {textarea}
+               </div>
+            </>
+         ) : (
+            <>
+               <div className="md_editor_tabs" role="tablist">
+                  <button
+                     type="button"
+                     role="tab"
+                     aria-selected={tab === 'write'}
+                     className={tab === 'write' ? 'active' : ''}
+                     onClick={() => setTab('write')}
+                  >
+                     Write
                   </button>
                   <button
                      type="button"
-                     title="Image"
-                     onClick={() => setImageDialog({ url: '', alt: '' })}
+                     role="tab"
+                     aria-selected={tab === 'preview'}
+                     className={tab === 'preview' ? 'active' : ''}
+                     onClick={() => setTab('preview')}
                   >
-                     <AiOutlinePicture />
+                     Preview
                   </button>
                </div>
 
-               <textarea
-                  ref={textareaRef}
-                  className="md_textarea"
-                  value={value}
-                  onChange={(e) => onChange(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  rows={minRows}
-                  placeholder={placeholder}
-               />
+               {tab === 'write' && (
+                  <>
+                     {toolbar}
+                     {textarea}
+                     <p className="md_hint">
+                        Markdown supported: <code>**bold**</code>, <code>*italic*</code>,
+                        {' '}<code># heading</code>, <code>[link](url)</code>,
+                        {' '}<code>![alt](image-url)</code>, <code>```code```</code>
+                     </p>
+                  </>
+               )}
 
-               <p className="md_hint">
-                  Markdown supported: <code>**bold**</code>, <code>*italic*</code>,
-                  {' '}<code># heading</code>, <code>[link](url)</code>,
-                  {' '}<code>![alt](image-url)</code>, <code>```code```</code>
-               </p>
+               {tab === 'preview' && (
+                  <Suspense fallback={<div className="md_preview md_preview--loading">Loading preview…</div>}>
+                     <div className="md_preview">
+                        {value.trim() ? (
+                           <PostPreview content={value} />
+                        ) : (
+                           <p className="text-light">Nothing to preview yet. Switch to Write and start typing.</p>
+                        )}
+                     </div>
+                  </Suspense>
+               )}
             </>
-         )}
-
-         {tab === 'preview' && (
-            <Suspense fallback={<div className="md_preview md_preview--loading">Loading preview…</div>}>
-               <div className="md_preview">
-                  {value.trim() ? (
-                     <PostPreview content={value} />
-                  ) : (
-                     <p className="text-light">Nothing to preview yet. Switch to Write and start typing.</p>
-                  )}
-               </div>
-            </Suspense>
          )}
 
          {imageDialog && (
