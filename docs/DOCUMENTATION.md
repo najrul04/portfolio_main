@@ -345,6 +345,7 @@ contact-form Resend migration (see Change History).
 Newest first. One line per change set: date — what & why.
 
 - **2026-11-30** — **Latest Writing strip on the home page** (branch `57-latest-writing`, eyebrow "From my blog", "View all posts" button under the cards): new
+- **2026-11-30** — **Covers shown uncropped, admin row opens Preview** (branch `57-latest-writing`): `.blog_view_cover` and `.cover_field_preview img` use `height: auto` (no 24rem crop); PostForm takes `initialPreview`, and clicking a row in the admin list opens the post in Preview (pencil still opens Edit); Preview button restyled as a neutral secondary; Latest Writing gets 8rem top/bottom margin (5rem on phones) and the View all posts button sits bottom right. Shipped to staging and main.
   `components/sections/LatestWriting.tsx` + `styles/sections/latest-writing.css`, placed right
   after About. Shows the 3 newest live posts (public `posts` query, so drafts/scheduled never
   appear) as glass cards with cover, "New" label for 7 days, date, counts, first tag; links open
