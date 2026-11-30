@@ -25,6 +25,18 @@ const CORS_ORIGINS = (process.env.CORS_ORIGIN ?? 'http://localhost:5173,http://l
    .map((s) => s.trim())
    .filter(Boolean);
 
+// WHY: any https subdomain of the owner's own domain (testing.najrul.com,
+// preview subdomains) is trusted too, so adding a new subdomain never needs a
+// Render env change. The domain is fixed here, so no outside site can match.
+const OWN_DOMAIN_RE = /^https:\/\/([a-z0-9-]+\.)*najrul\.com$/i;
+
+// One CORS policy for GraphQL and every REST route. No Origin header (curl,
+// server-to-server) is allowed, as before.
+const corsPolicy = cors<cors.CorsRequest>({
+   origin: (origin, cb) => cb(null, !origin || CORS_ORIGINS.includes(origin) || OWN_DOMAIN_RE.test(origin)),
+   credentials: true,
+});
+
 const start = async () => {
    const app = express();
    // WHY: Render terminates TLS at one proxy hop. Trusting it makes req.ip the
@@ -44,7 +56,7 @@ const start = async () => {
 
    app.use(
       '/graphql',
-      cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }),
+      corsPolicy,
       express.json({ limit: '2mb' }), // markdown post bodies can be large
       expressMiddleware(server, {
          // Per-request context: parse JWT once, hand prisma + user to every resolver.
@@ -62,15 +74,15 @@ const start = async () => {
    // JWT secret + auth helper, just via different middleware styles.
    // NOTE: mounted AFTER cors but BEFORE express.json — multer reads multipart
    // bodies; if json runs first it consumes the stream.
-   app.use(cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }), imagesRouter);
+   app.use(corsPolicy, imagesRouter);
    // Public testimonial photo upload (rate-limited, 2MB, jpeg/png/webp only).
    app.use(
-      cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }),
+      corsPolicy,
       testimonialPhotosRouter
    );
    // Admin-only LinkedIn export import (multipart ZIP or Shares.csv, 50MB).
    app.use(
-      cors<cors.CorsRequest>({ origin: CORS_ORIGINS, credentials: true }),
+      corsPolicy,
       linkedinImportRouter
    );
 

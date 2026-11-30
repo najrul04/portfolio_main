@@ -344,6 +344,9 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-11-30** — **CORS allows own subdomains** (`backend/src/index.ts`): testing.najrul.com
+  couldn't load the blog because Render's `CORS_ORIGIN` only listed najrul.com. One shared
+  `corsPolicy` now allows `CORS_ORIGIN` entries plus any `https://*.najrul.com`.
 - **2026-11-30** — **Admin writing mode** (branch `56-blog-social`): cover image upload from the PC
   (drag and drop or picker, shared `lib/uploadImage.ts`), local draft autosave so a post survives a
   tab switch or reload (admin tabs also stay mounted now), Published / Scheduled / Drafts sub-tabs
