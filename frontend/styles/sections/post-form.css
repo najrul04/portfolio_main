@@ -94,6 +94,26 @@
    white-space: nowrap;
 }
 
+/* Quiet secondary next to the gradient primary: neutral border instead of
+   the global accent outline, and no white flash on hover. */
+.post_editor_preview_btn {
+   border-color: var(--color-border-strong);
+   background: var(--color-bg-elevated);
+   color: var(--color-text-primary);
+}
+
+.post_editor_preview_btn:hover,
+.post_editor_preview_btn[aria-pressed='true'] {
+   background: var(--color-bg-card);
+   color: var(--color-accent);
+   border-color: rgba(var(--color-accent-rgb), 0.45);
+}
+
+.post_editor_preview_btn svg {
+   flex: none;
+   font-size: 1rem;
+}
+
 .post_editor .btn:disabled,
 .post_editor button:disabled {
    opacity: 0.6;
@@ -463,8 +483,7 @@
 .cover_field_preview img {
    display: block;
    width: 100%;
-   max-height: 24rem;
-   object-fit: cover;
+   height: auto;
 }
 
 .cover_field_actions {

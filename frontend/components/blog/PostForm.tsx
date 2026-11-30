@@ -81,6 +81,8 @@ interface PostFormProps {
    submitLabel?: string;
    // Overrides the local backup key. Defaults to the post id, or "new".
    draftKey?: string;
+   // Open straight into Preview (admin list: clicking a post row).
+   initialPreview?: boolean;
 }
 
 const emptyDraft: PostDraft = {
@@ -216,7 +218,14 @@ type BackupState = 'idle' | 'pending' | 'saved' | 'blocked';
 const formatPreviewDate = (date: Date): string =>
    date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
-const PostForm = ({ initial, onSubmit, onCancel, submitting, draftKey }: PostFormProps) => {
+const PostForm = ({
+   initial,
+   onSubmit,
+   onCancel,
+   submitting,
+   draftKey,
+   initialPreview = false,
+}: PostFormProps) => {
    const storageKey = DRAFT_KEY_PREFIX + (draftKey ?? (initial?.id ? initial.id : 'new'));
    const isEditing = !!initial;
 
@@ -230,7 +239,7 @@ const PostForm = ({ initial, onSubmit, onCancel, submitting, draftKey }: PostFor
    const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
    const [scheduleError, setScheduleError] = useState<string | null>(null);
    const [formError, setFormError] = useState<string | null>(null);
-   const [preview, setPreview] = useState(false);
+   const [preview, setPreview] = useState(initialPreview);
    const [settingsOpen, setSettingsOpen] = useState(false);
    const [restored, setRestored] = useState(false);
    const [hydrated, setHydrated] = useState(false);
