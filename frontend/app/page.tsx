@@ -1,5 +1,6 @@
 import Header from '@/components/sections/Header';
 import About from '@/components/sections/About';
+import LatestWriting from '@/components/sections/LatestWriting';
 import Experience from '@/components/sections/Experience';
 import Skills from '@/components/sections/Skills';
 import Portfolio from '@/components/sections/Portfolio';
@@ -15,6 +16,8 @@ export default function HomePage() {
       <>
          <Header />
          <About />
+         {/* Right after About so visitors learn there is a blog early. */}
+         <LatestWriting />
          <Experience />
          <Skills />
          <Portfolio />

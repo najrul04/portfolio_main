@@ -290,6 +290,8 @@ type AdminMode = 'list' | 'new' | 'edit';
 const AdminPanel = ({ active }: { active: boolean }) => {
    const [mode, setMode] = useState<AdminMode>('list');
    const [editingId, setEditingId] = useState<string | null>(null);
+   // true when the post was opened by clicking its row: the form starts in Preview.
+   const [openInPreview, setOpenInPreview] = useState(false);
    const [showImport, setShowImport] = useState(false);
 
    // List filters, client-side. WHY: the admin list is small (all posts are
@@ -349,6 +351,12 @@ const AdminPanel = ({ active }: { active: boolean }) => {
       refetchQueries: [{ query: ALL_POSTS }],
    });
    const [togglePublish] = useMutation(TOGGLE_PUBLISH);
+
+   const openPost = (id: string, preview: boolean) => {
+      setOpenInPreview(preview);
+      setEditingId(id);
+      setMode('edit');
+   };
 
    const goList = () => {
       setEditingId(null);
@@ -428,6 +436,7 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                   onCancel={goList}
                   submitting={updating}
                   submitLabel="Save changes"
+                  initialPreview={openInPreview}
                />
             )}
          </>
@@ -559,12 +568,28 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                   </thead>
                   <tbody>
                      {tabPosts.map((post) => (
-                        <tr key={post.id}>
+                        // Clicking a row opens the post in Preview (works for
+                        // drafts and scheduled posts too, which the public page
+                        // hides). The action buttons stop at their own wrapper.
+                        <tr
+                           key={post.id}
+                           className="admin_row--clickable"
+                           onClick={(e) => {
+                              if ((e.target as HTMLElement).closest('.admin_actions')) return;
+                              openPost(post.id, true);
+                           }}
+                        >
                            {/* DB creation-order number (not the row index), stays
                                stable under filtering and across deletions. */}
                            <td className="admin_col_num text-light">{post.number}</td>
                            <td>
-                              <div className="admin_post_title">{post.title}</div>
+                              <button
+                                 type="button"
+                                 className="admin_post_title admin_post_open"
+                                 title="Preview"
+                              >
+                                 {post.title}
+                              </button>
                               <div className="admin_post_slug text-light">/{post.slug}</div>
                            </td>
                            <td className="admin_col_date">
@@ -594,10 +619,7 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                                  />
                                  <button
                                     className="blog_icon_btn"
-                                    onClick={() => {
-                                       setEditingId(post.id);
-                                       setMode('edit');
-                                    }}
+                                    onClick={() => openPost(post.id, false)}
                                     title="Edit"
                                     aria-label="Edit"
                                  >

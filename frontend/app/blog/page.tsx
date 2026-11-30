@@ -17,6 +17,7 @@ import { POSTS, TAGS } from '@/lib/graphql/queries';
 import Pagination from '@/components/blog/Pagination';
 import CoverImage from '@/components/blog/CoverImage';
 import SourceBadge from '@/components/blog/SourceBadge';
+import { stripMarkdown } from '@/lib/blogText';
 
 const POSTS_PER_PAGE = 10;
 const VIEW_MODE_KEY = 'blog_view_mode';
@@ -62,20 +63,6 @@ const formatDate = (iso: string): string =>
       day: 'numeric',
    });
 
-// Naive markdown → plain text for the no-image card preview.
-// Not perfect (won't handle every edge case), but cheap and good enough
-// for a short visible snippet. Heavier parsers belong in the full post view.
-const stripMarkdown = (md: string): string =>
-   md
-      .replace(/```[\s\S]*?```/g, '')      // fenced code blocks
-      .replace(/`[^`]*`/g, '')              // inline code
-      .replace(/!\[.*?\]\(.*?\)/g, '')      // images
-      .replace(/\[([^\]]*?)\]\([^)]*?\)/g, '$1')  // links → link text
-      .replace(/^>\s?/gm, '')               // blockquote markers
-      .replace(/^#{1,6}\s+/gm, '')          // heading markers
-      .replace(/[*_~]+/g, '')               // bold/italic/strike chars
-      .replace(/\s+/g, ' ')                 // collapse whitespace
-      .trim();
 
 // Public-facing list. Read-only — no edit, delete, or new buttons.
 // Why a separate page from /admin: visitors should never see admin chrome,

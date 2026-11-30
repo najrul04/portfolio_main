@@ -200,6 +200,28 @@
    margin-bottom: 0.2rem;
 }
 
+/* Row click opens the post in Preview (app/admin/page.tsx). The title is a
+   real button so keyboard users get the same action. */
+.admin_row--clickable {
+   cursor: pointer;
+}
+
+.admin_post_open {
+   display: block;
+   padding: 0;
+   background: none;
+   border: none;
+   font: inherit;
+   text-align: left;
+   cursor: pointer;
+   transition: color 0.2s ease;
+}
+
+.admin_row--clickable:hover .admin_post_open,
+.admin_post_open:focus-visible {
+   color: var(--color-accent);
+}
+
 .admin_post_slug {
    font-size: 0.78rem;
    font-family: 'Fira Code', monospace;
