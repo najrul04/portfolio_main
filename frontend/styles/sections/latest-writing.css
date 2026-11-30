@@ -1,0 +1,234 @@
+/* "Latest Writing" strip on the home page (components/sections/LatestWriting.tsx).
+   Same width and glass card language as the project cards. */
+
+.latest_writing_container {
+  width: var(--container-width-lg);
+  max-width: var(--container-max);
+  margin-inline: auto;
+}
+
+.latest_writing_head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.4rem;
+}
+
+.latest_writing_head p {
+  color: var(--color-text-muted);
+  font-weight: 300;
+}
+
+.latest_writing_all {
+  color: var(--color-accent);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.latest_writing_all:hover {
+  color: var(--color-text-primary);
+}
+
+.latest_writing_grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.4rem;
+}
+
+/* Perspective gives the GlassTilt card its 3D depth. */
+.latest_card_stage {
+  perspective: 1200px;
+  display: flex;
+}
+
+.latest_card {
+  flex: 1;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: 1.2rem;
+  overflow: hidden;
+}
+
+.latest_card:hover {
+  border-color: rgba(var(--color-accent-rgb), 0.45);
+}
+
+.latest_card_link {
+  position: relative;
+  z-index: 2; /* above the tilt glare */
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  height: 100%;
+  padding: 0.9rem 0.9rem 1.1rem;
+  color: var(--color-text-primary);
+}
+
+.latest_card_link:hover {
+  color: var(--color-text-primary);
+}
+
+.latest_card_cover {
+  aspect-ratio: 16 / 9;
+  border-radius: 0.8rem;
+  overflow: hidden;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--color-accent-rgb), 0.22),
+    var(--color-bg-elevated) 70%
+  );
+}
+
+.latest_card_cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+
+.latest_card:hover .latest_card_cover img {
+  transform: scale(1.04);
+}
+
+.latest_card_cover_text {
+  padding: 1rem;
+  height: 100%;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 300;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.latest_card_new {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  color: var(--color-success);
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.latest_card_new::before {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-success);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 15%, transparent);
+}
+
+.latest_card_title {
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.4;
+  transition: color 0.2s ease;
+}
+
+.latest_card:hover .latest_card_title {
+  color: var(--color-accent);
+}
+
+.latest_card_excerpt {
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 300;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.latest_card_meta {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.8rem;
+  color: var(--color-text-subtle);
+  font-size: 0.76rem;
+}
+
+.latest_card_meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.latest_card_tag {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+}
+
+/* Loading placeholders, same footprint as a real card so nothing jumps. */
+.latest_card--skeleton {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem;
+  background: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: 1.2rem;
+}
+
+.latest_skeleton_line {
+  height: 0.8rem;
+  border-radius: 999px;
+  background: var(--color-bg-elevated);
+}
+
+.latest_skeleton_line--short {
+  width: 60%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .latest_card--skeleton {
+    animation: latest_pulse 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes latest_pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media screen and (max-width: 1024px) {
+  .latest_writing_container {
+    width: var(--container-width-md);
+  }
+
+  .latest_writing_grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Two columns: the third card would sit alone, so show the newest two. */
+  .latest_writing_grid > li:nth-child(3) {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 600px) {
+  .latest_writing_container {
+    width: var(--container-width-sm);
+  }
+
+  .latest_writing_grid {
+    grid-template-columns: 1fr;
+  }
+
+  .latest_writing_grid > li:nth-child(3) {
+    display: flex;
+  }
+}

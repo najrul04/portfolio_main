@@ -344,6 +344,12 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-11-30** — **Latest Writing strip on the home page** (branch `57-latest-writing`): new
+  `components/sections/LatestWriting.tsx` + `styles/sections/latest-writing.css`, placed right
+  after About. Shows the 3 newest live posts (public `posts` query, so drafts/scheduled never
+  appear) as glass cards with cover, "New" label for 7 days, date, counts, first tag; links open
+  in a new tab. Fails soft (renders nothing if the API is down). `stripMarkdown` moved to
+  `lib/blogText.ts` and shared with `/blog`.
 - **2026-11-30** — **CORS allows own subdomains** (`backend/src/index.ts`): testing.najrul.com
   couldn't load the blog because Render's `CORS_ORIGIN` only listed najrul.com. One shared
   `corsPolicy` now allows `CORS_ORIGIN` entries plus any `https://*.najrul.com`.
