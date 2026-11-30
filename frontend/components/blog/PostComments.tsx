@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { AiOutlineDelete } from 'react-icons/ai';
 import { useAuth } from '@/lib/auth-context';
@@ -39,8 +39,42 @@ const formatDate = (iso: string): string =>
       day: 'numeric',
    });
 
+// The commenter's name and email are remembered in this browser only, so a
+// returning visitor doesn't retype them. Storage can be blocked (private
+// mode, disabled site data), so every access is wrapped and failure is fine.
+const COMMENTER_KEY = 'blog_commenter';
+
+const loadCommenter = (): { name: string; email: string } => {
+   try {
+      const raw = window.localStorage.getItem(COMMENTER_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') {
+         const { name, email } = parsed as Record<string, unknown>;
+         return {
+            name: typeof name === 'string' ? name.slice(0, MAX_NAME) : '',
+            email: typeof email === 'string' ? email : '',
+         };
+      }
+   } catch {
+      // storage blocked or bad JSON: start empty
+   }
+   return { name: '', email: '' };
+};
+
+const saveCommenter = (name: string, email: string) => {
+   try {
+      if (name || email) {
+         window.localStorage.setItem(COMMENTER_KEY, JSON.stringify({ name, email }));
+      } else {
+         window.localStorage.removeItem(COMMENTER_KEY);
+      }
+   } catch {
+      // storage blocked: nothing remembered, the comment still posts
+   }
+};
+
+// Name is optional: a blank name is shown as "Guest" (the backend fills it in).
 const validate = (name: string, body: string): string | null => {
-   if (!name.trim()) return 'Please enter your name.';
    if (name.trim().length > MAX_NAME) return `Name must be ${MAX_NAME} characters or fewer.`;
    if (body.trim().length < MIN_BODY) return 'Please write a comment.';
    if (body.length > MAX_BODY) return `Comment must be ${MAX_BODY} characters or fewer.`;
@@ -63,6 +97,14 @@ const PostComments = ({ postId }: PostCommentsProps) => {
    const [website, setWebsite] = useState('');
    const [formError, setFormError] = useState<string | null>(null);
    const [posted, setPosted] = useState(false);
+
+   // Read after mount, not in useState: localStorage doesn't exist on the
+   // server, and reading it during render would mismatch the server HTML.
+   useEffect(() => {
+      const saved = loadCommenter();
+      if (saved.name) setName(saved.name);
+      if (saved.email) setEmail(saved.email);
+   }, []);
 
    const { data, loading, error } = useQuery<CommentsResult>(COMMENTS, {
       variables: { postId },
@@ -99,7 +141,7 @@ const PostComments = ({ postId }: PostCommentsProps) => {
             variables: {
                input: {
                   postId,
-                  name: name.trim(),
+                  name: name.trim() || null,
                   body: body.trim(),
                   email: email.trim() || null,
                   website: website || null,
@@ -111,6 +153,7 @@ const PostComments = ({ postId }: PostCommentsProps) => {
             setFormError(result.errors[0].message);
             return;
          }
+         saveCommenter(name.trim(), email.trim());
          setBody('');
          setPosted(true);
       } catch {
@@ -187,14 +230,16 @@ const PostComments = ({ postId }: PostCommentsProps) => {
             <h5 className="post_comment_form_title">Leave a comment</h5>
             <div className="post_comment_form_row">
                <label className="post_comment_field">
-                  <span>Name</span>
+                  <span>
+                     Name <em>(optional, shown as Guest if blank)</em>
+                  </span>
                   <input
                      type="text"
                      value={name}
                      onChange={(e) => setName(e.target.value)}
                      maxLength={MAX_NAME}
                      autoComplete="name"
-                     required
+                     placeholder="Guest"
                   />
                </label>
                <label className="post_comment_field">

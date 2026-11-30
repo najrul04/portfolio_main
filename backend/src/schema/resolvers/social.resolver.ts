@@ -27,6 +27,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const LIMITS = { name: 80, email: 200, body: 2000 } as const;
+// Display name for comments left without one.
+const GUEST_NAME = 'Guest';
 const MIN_BODY_CHARS = 2;
 // WHY 2: real comments rarely need more links; link spam almost always does.
 const MAX_LINKS = 2;
@@ -54,7 +56,7 @@ interface ReactionSummary {
 
 interface CommentInput {
    postId: string;
-   name: string;
+   name?: string | null;
    body: string;
    email?: string | null;
    website?: string | null; // honeypot: hidden in the form, humans leave it empty
@@ -278,7 +280,9 @@ export const socialResolvers = {
 
       addComment: async (_: unknown, { input }: { input: CommentInput }, ctx: GraphQLContext) => {
          const isAdmin = Boolean(ctx.user);
-         const name = cleanLine(input.name);
+         // WHY a fallback instead of "required": visitors skip the name field,
+         // and a required name only made them leave without commenting.
+         const name = cleanLine(input.name) || GUEST_NAME;
          const body = cleanBody(input.body);
 
          // Honeypot filled: pretend success with an unsaved comment.
@@ -287,7 +291,7 @@ export const socialResolvers = {
             return {
                id: randomUUID(),
                postId: input.postId,
-               name: name || 'Anonymous',
+               name,
                body,
                isAuthor: false,
                createdAt: new Date().toISOString(),
@@ -298,7 +302,6 @@ export const socialResolvers = {
             throw tooMany('Too many attempts. Please try again later.');
          }
 
-         if (!name) throw badInput('Name is required');
          if (name.length > LIMITS.name) {
             throw badInput(`Name must be ${LIMITS.name} characters or fewer`);
          }

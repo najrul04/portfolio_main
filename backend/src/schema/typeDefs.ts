@@ -94,7 +94,8 @@ export const typeDefs = `#graphql
 
   input CommentInput {
     postId: ID!
-    name: String!
+    # Optional: blank shows as "Guest" (visitors skip the name field).
+    name: String
     body: String!
     # Optional and private (admin only).
     email: String

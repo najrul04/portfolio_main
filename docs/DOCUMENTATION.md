@@ -323,6 +323,10 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-11-30** — **Comment name optional** (branch `56-blog-social`): visitors skipped the
+  required name field, so a blank name now posts as "Guest" (backend fallback in `addComment`,
+  `CommentInput.name` nullable). Name and email are remembered in the browser's localStorage
+  (`blog_commenter`, try/catch, works without storage).
 - **2026-11-30** — **Scheduled blog posts** (branch `56-blog-social`): admin picks Draft, Publish
   now or Schedule (date/time picker); posts go live automatically once `publishedAt` passes, with
   visibility computed at read time (no cron, so Render sleeping is fine). New nullable
