@@ -157,6 +157,10 @@ const About = () => {
             </div>
 
             <div className="about_chapters" ref={chaptersRef}>
+               {/* WHY an inner list: the track line is positioned against this
+                   wrapper, so it stops at the last card instead of running on
+                   past the CTA button into the next section. */}
+               <div className="about_chapters_list">
                <div className="about_chapters_track" aria-hidden="true">
                   <div className="about_chapters_fill" ref={fillRef} />
                </div>
@@ -215,6 +219,8 @@ const About = () => {
                      </ul>
                   </GlassTilt>
                ))}
+
+               </div>
 
                <a href="#contact" className="btn btn-primary about_story_cta">
                   Let&apos;s write the next chapter →

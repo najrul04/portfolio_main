@@ -1,15 +1,35 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import {
+   AiOutlineArrowLeft,
+   AiOutlineEye,
+   AiOutlineEdit,
+   AiOutlineSetting,
+   AiOutlineDown,
+} from 'react-icons/ai';
 import MarkdownEditor from './MarkdownEditor';
+import CoverImageField from './CoverImageField';
+import SourceBadge from './SourceBadge';
 import { generateSlug } from '@/lib/utils/slug';
+import { useAutoGrow } from '@/lib/useAutoGrow';
 
-// Shared form for create + edit. Same fields, same validation — driven by the
+// Same lazy chunk the public post page uses, so the preview renders with the
+// exact markdown pipeline and article classes of the published post.
+const PostPreview = lazy(() => import('./PostPreview'));
+
+// Shared form for create + edit. Same fields, same validation, driven by the
 // `initial` prop. Returning the cleaned values via onSubmit keeps the form
 // agnostic to whether create or update is being called.
+//
+// Layout is a "writing mode" (Substack style): a sticky top bar, a sticky
+// formatting toolbar, then the post itself (cover, title, subtitle, body) in
+// the article's own typography. Secondary fields live in a "Post settings"
+// panel (right side on wide screens, collapsible below the body on phones).
 
 // Shape of a stored post passed in via `initial` (subset of the GraphQL Post).
 export interface PostFormInitial {
+   id?: string | null; // used to key the local unsaved-changes backup per post
    title?: string | null;
    slug?: string | null;
    excerpt?: string | null;
@@ -18,6 +38,7 @@ export interface PostFormInitial {
    tags?: string[] | null;
    content?: string | null;
    published?: boolean | null;
+   publishedAt?: string | null; // ISO instant, null for never-published drafts
 }
 
 // Cleaned values handed back to the caller on submit.
@@ -30,7 +51,13 @@ export interface PostFormValues {
    tags: string[];
    content: string;
    published: boolean;
+   // ISO instant to go live at. null = "backend decides": keeps an existing
+   // past publishedAt, otherwise stamps now (see the scheduled posts contract).
+   publishedAt: string | null;
 }
+
+// Draft = hidden, Publish now = live immediately, Schedule = live at a chosen time.
+type PublishMode = 'draft' | 'now' | 'schedule';
 
 interface PostDraft {
    title: string;
@@ -40,7 +67,8 @@ interface PostDraft {
    sourceUrl: string;
    tags: string; // comma-separated string in the form, split on submit
    content: string;
-   published: boolean;
+   mode: PublishMode;
+   scheduleAt: string; // datetime-local value "YYYY-MM-DDTHH:mm" in the browser's timezone
 }
 
 interface PostFormProps {
@@ -48,7 +76,11 @@ interface PostFormProps {
    onSubmit: (values: PostFormValues) => void;
    onCancel: () => void;
    submitting?: boolean;
+   // Kept for backward compatibility. The primary button now names the action
+   // it performs (Save draft / Publish / Schedule / Update), so this is unused.
    submitLabel?: string;
+   // Overrides the local backup key. Defaults to the post id, or "new".
+   draftKey?: string;
 }
 
 const emptyDraft: PostDraft = {
@@ -59,8 +91,33 @@ const emptyDraft: PostDraft = {
    sourceUrl: '',
    tags: '',
    content: '',
-   published: false,
+   mode: 'draft',
+   scheduleAt: '',
 };
+
+const DRAFT_FIELDS = Object.keys(emptyDraft) as (keyof PostDraft)[];
+const PUBLISH_MODES: PublishMode[] = ['draft', 'now', 'schedule'];
+
+// <input type="datetime-local"> works in local wall-clock time with no zone,
+// so convert by hand: ISO instant -> local "YYYY-MM-DDTHH:mm".
+const pad = (n: number): string => String(n).padStart(2, '0');
+const toLocalInput = (date: Date): string =>
+   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+   `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+const isFuture = (iso: string | null | undefined): boolean =>
+   !!iso && new Date(iso).getTime() > Date.now();
+
+const modeFor = (post: PostFormInitial): PublishMode => {
+   if (!post.published) return 'draft';
+   return isFuture(post.publishedAt) ? 'schedule' : 'now';
+};
+
+const PUBLISH_OPTIONS: { mode: PublishMode; label: string; help: string }[] = [
+   { mode: 'draft', label: 'Draft', help: 'Visible only to you.' },
+   { mode: 'now', label: 'Publish now', help: 'Live on the blog as soon as you save.' },
+   { mode: 'schedule', label: 'Schedule', help: 'Goes live automatically at the time you pick.' },
+];
 
 // Convert a stored post (from GraphQL) → form-friendly draft.
 const postToDraft = (post: PostFormInitial): PostDraft => ({
@@ -71,27 +128,225 @@ const postToDraft = (post: PostFormInitial): PostDraft => ({
    sourceUrl: post.sourceUrl ?? '',
    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
    content: post.content ?? '',
-   published: !!post.published,
+   mode: modeFor(post),
+   scheduleAt:
+      post.publishedAt && isFuture(post.publishedAt)
+         ? toLocalInput(new Date(post.publishedAt))
+         : '',
 });
 
-const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: PostFormProps) => {
+// Tags are stored as String[] on the backend: split, trim, drop empties.
+const parseTags = (raw: string): string[] =>
+   raw
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+const sameDraft = (a: PostDraft, b: PostDraft): boolean =>
+   DRAFT_FIELDS.every((field) => a[field] === b[field]);
+
+const isHttpUrl = (raw: string): boolean => {
+   try {
+      const url = new URL(raw);
+      return url.protocol === 'http:' || url.protocol === 'https:';
+   } catch {
+      return false;
+   }
+};
+
+// ── Local unsaved-changes backup ───────────────────────────────────────────
+// WHY: the admin can unmount this form (switching tabs, the back button, a
+// reload) and React state dies with it. A per-post localStorage copy brings
+// the writing back. It is only a browser-local safety net, never the server
+// copy, so the UI words it as "Saved locally". Every access is wrapped in
+// try/catch because storage can be blocked (private mode, site data off).
+
+const DRAFT_KEY_PREFIX = 'admin_post_draft:';
+const AUTOSAVE_DELAY_MS = 800;
+// After a save request finishes, wait this long before re-backing-up the
+// draft. A successful save unmounts the form within a frame or two (the admin
+// goes back to the list), which cancels this timer, so the backup only comes
+// back when the save failed and the form is still on screen.
+const RESTORE_BACKUP_AFTER_SAVE_MS = 1500;
+
+interface StoredDraft {
+   draft: PostDraft;
+   slugTouched: boolean;
+}
+
+const readStoredDraft = (key: string): StoredDraft | null => {
+   try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { draft?: Record<string, unknown>; slugTouched?: unknown };
+      if (!parsed || typeof parsed.draft !== 'object' || parsed.draft === null) return null;
+      // Rebuild field by field so an old or hand-edited entry can't inject
+      // non-string values into controlled inputs.
+      const draft: PostDraft = { ...emptyDraft };
+      for (const field of DRAFT_FIELDS) {
+         const value = parsed.draft[field];
+         if (typeof value === 'string') (draft as unknown as Record<string, string>)[field] = value;
+      }
+      if (!PUBLISH_MODES.includes(draft.mode)) draft.mode = 'draft';
+      return { draft, slugTouched: parsed.slugTouched === true };
+   } catch {
+      return null;
+   }
+};
+
+const writeStoredDraft = (key: string, value: StoredDraft): boolean => {
+   try {
+      localStorage.setItem(key, JSON.stringify({ ...value, savedAt: Date.now() }));
+      return true;
+   } catch {
+      return false;
+   }
+};
+
+const removeStoredDraft = (key: string) => {
+   try {
+      localStorage.removeItem(key);
+   } catch {
+      /* storage blocked: nothing to remove */
+   }
+};
+
+type BackupState = 'idle' | 'pending' | 'saved' | 'blocked';
+
+const formatPreviewDate = (date: Date): string =>
+   date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+const PostForm = ({ initial, onSubmit, onCancel, submitting, draftKey }: PostFormProps) => {
+   const storageKey = DRAFT_KEY_PREFIX + (draftKey ?? (initial?.id ? initial.id : 'new'));
+   const isEditing = !!initial;
+
    const [draft, setDraft] = useState<PostDraft>(() => (initial ? postToDraft(initial) : emptyDraft));
-   // Track whether the user has manually edited the slug — once they do,
+   // What the server has (or an empty form). "Unsaved changes" = draft differs from this.
+   const [baseline, setBaseline] = useState<PostDraft>(() =>
+      initial ? postToDraft(initial) : emptyDraft
+   );
+   // Track whether the user has manually edited the slug. Once they do,
    // stop auto-generating from the title (prevents clobbering their edit).
    const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
+   const [scheduleError, setScheduleError] = useState<string | null>(null);
+   const [formError, setFormError] = useState<string | null>(null);
+   const [preview, setPreview] = useState(false);
+   const [settingsOpen, setSettingsOpen] = useState(false);
+   const [restored, setRestored] = useState(false);
+   const [hydrated, setHydrated] = useState(false);
+   const [backup, setBackup] = useState<BackupState>('idle');
+   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+   const titleRef = useRef<HTMLTextAreaElement>(null);
+   const subtitleRef = useRef<HTMLTextAreaElement>(null);
+   const bodyRef = useRef<HTMLTextAreaElement>(null);
+   useAutoGrow(titleRef, draft.title, !preview);
+   useAutoGrow(subtitleRef, draft.excerpt, !preview);
+
+   const dirty = !sameDraft(draft, baseline);
+
+   // Latest values for effects/cleanups that must not re-run on every keystroke.
+   const latest = useRef({ draft, slugTouched, baseline, storageKey });
+   latest.current = { draft, slugTouched, baseline, storageKey };
+   // True from a submit until the request settles: the backup is cleared
+   // optimistically and must not be re-written in that window.
+   const awaitingSaveRef = useRef(false);
+   // Set on an explicit cancel/discard so the unmount flush doesn't re-save.
+   const discardedRef = useRef(false);
+
+   // Load the post (or empty form), then restore a local backup if one exists
+   // and differs from what was loaded.
    useEffect(() => {
-      if (initial) {
-         setDraft(postToDraft(initial));
-         setSlugTouched(true);
+      // WHY: a successful save writes the mutation result (and a refetch)
+      // into the Apollo cache, which can hand us a new `initial` before the
+      // form unmounts. Re-backing-up or restoring here would resurrect the
+      // backup handleSubmit just cleared. On failure the cache is unchanged
+      // and the `submitting` effect puts the backup back.
+      if (awaitingSaveRef.current) return;
+      // If the user already has edits (the `initial` object changed under
+      // them), back those up first so the restore below brings them back.
+      const prev = latest.current;
+      if (!sameDraft(prev.draft, prev.baseline)) {
+         writeStoredDraft(storageKey, { draft: prev.draft, slugTouched: prev.slugTouched });
       }
-   }, [initial]);
+
+      const base = initial ? postToDraft(initial) : emptyDraft;
+      setBaseline(base);
+      const saved = readStoredDraft(storageKey);
+      if (saved && !sameDraft(saved.draft, base)) {
+         setDraft(saved.draft);
+         setSlugTouched(saved.slugTouched || !!initial?.slug);
+         setRestored(true);
+      } else {
+         if (saved) removeStoredDraft(storageKey);
+         setDraft(base);
+         setSlugTouched(!!initial?.slug);
+         setRestored(false);
+      }
+      setHydrated(true);
+   }, [initial, storageKey]);
+
+   // Debounced backup of the in-progress form.
+   useEffect(() => {
+      if (!hydrated || awaitingSaveRef.current) return;
+      if (!dirty) {
+         // Back to exactly what was loaded: no backup needed.
+         removeStoredDraft(storageKey);
+         setBackup('idle');
+         return;
+      }
+      setBackup('pending');
+      const timer = setTimeout(() => {
+         setBackup(writeStoredDraft(storageKey, { draft, slugTouched }) ? 'saved' : 'blocked');
+      }, AUTOSAVE_DELAY_MS);
+      return () => clearTimeout(timer);
+   }, [draft, slugTouched, dirty, hydrated, storageKey]);
+
+   // Flush on unmount. WHY: switching admin tabs inside the 800ms debounce
+   // would otherwise drop the last few keystrokes.
+   useEffect(
+      () => () => {
+         const { draft: d, slugTouched: st, baseline: b, storageKey: key } = latest.current;
+         if (discardedRef.current || awaitingSaveRef.current || sameDraft(d, b)) return;
+         writeStoredDraft(key, { draft: d, slugTouched: st });
+      },
+      []
+   );
+
+   // After a save request settles while the form is still mounted (= it
+   // failed, see RESTORE_BACKUP_AFTER_SAVE_MS), put the backup back.
+   const wasSubmitting = useRef(false);
+   useEffect(() => {
+      const finished = wasSubmitting.current && !submitting;
+      wasSubmitting.current = !!submitting;
+      if (!finished || !awaitingSaveRef.current) return;
+      const timer = setTimeout(() => {
+         awaitingSaveRef.current = false;
+         const { draft: d, slugTouched: st, baseline: b, storageKey: key } = latest.current;
+         if (!sameDraft(d, b)) {
+            setBackup(writeStoredDraft(key, { draft: d, slugTouched: st }) ? 'saved' : 'blocked');
+         }
+      }, RESTORE_BACKUP_AFTER_SAVE_MS);
+      return () => clearTimeout(timer);
+   }, [submitting]);
+
+   // Warn before closing or reloading the tab with unsaved changes.
+   useEffect(() => {
+      if (!dirty) return;
+      const warn = (e: BeforeUnloadEvent) => {
+         e.preventDefault();
+         e.returnValue = ''; // some browsers still need this to show the prompt
+      };
+      window.addEventListener('beforeunload', warn);
+      return () => window.removeEventListener('beforeunload', warn);
+   }, [dirty]);
 
    const setField =
       (field: keyof PostDraft) =>
-      (eOrValue: React.ChangeEvent<HTMLInputElement> | string) => {
+      (eOrValue: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | string) => {
          const value =
             typeof eOrValue === 'string' ? eOrValue : eOrValue.target.value;
+         setFormError(null);
          setDraft((prev) => {
             const next = { ...prev, [field]: value };
             // Auto-derive slug from title until the user touches the slug field.
@@ -104,137 +359,441 @@ const PostForm = ({ initial, onSubmit, onCancel, submitting, submitLabel }: Post
 
    const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       setSlugTouched(true);
-      setDraft({ ...draft, slug: e.target.value });
+      setDraft((prev) => ({ ...prev, slug: e.target.value }));
    };
 
+   const setMode = (mode: PublishMode) => {
+      setScheduleError(null);
+      setDraft((prev) => ({ ...prev, mode }));
+   };
+
+   // Enter in the single-line-looking title/subtitle moves on instead of
+   // inserting a newline (they are textareas only so long text can wrap).
+   const enterMovesTo =
+      (next: React.RefObject<HTMLTextAreaElement>) =>
+      (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+         if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            next.current?.focus();
+         }
+      };
+
+   // Show an error and bring the offending field into view. Fields in the
+   // settings panel may be collapsed (phones) or hidden by preview mode.
+   const failOn = (message: string, focusId: string, inSettings = false) => {
+      setFormError(message);
+      setPreview(false);
+      if (inSettings) setSettingsOpen(true);
+      requestAnimationFrame(() => document.getElementById(focusId)?.focus());
+   };
+
+   const handleCancel = () => {
+      if (dirty && !window.confirm('Discard your unsaved changes to this post?')) return;
+      discardedRef.current = true;
+      removeStoredDraft(storageKey);
+      onCancel();
+   };
+
+   const discardRestored = () => {
+      removeStoredDraft(storageKey);
+      setDraft(baseline);
+      setSlugTouched(!!initial?.slug);
+      setRestored(false);
+   };
+
+   // The form uses noValidate: native bubbles can't reach fields hidden by
+   // preview mode or the collapsed settings panel (submit would silently do
+   // nothing), so every rule is checked here with an inline message instead.
    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
+      if (submitting) return;
+
+      if (!draft.title.trim()) return failOn('Give your post a title.', 'post_form_title');
+      if (!draft.excerpt.trim()) {
+         return failOn('Add a subtitle. It is shown under the title on the blog list.', 'post_form_subtitle');
+      }
+      if (draft.sourceUrl.trim() && !isHttpUrl(draft.sourceUrl.trim())) {
+         return failOn('The original post link should start with https://', 'post_form_source', true);
+      }
+
+      let publishedAt: string | null = null;
+      if (draft.mode === 'schedule') {
+         // new Date("YYYY-MM-DDTHH:mm") parses as LOCAL time, which is what
+         // the picker showed, so toISOString() yields the right UTC instant.
+         const at = draft.scheduleAt ? new Date(draft.scheduleAt) : null;
+         if (!at || Number.isNaN(at.getTime())) {
+            setScheduleError('Pick a date and time to schedule this post.');
+            return failOn('Pick a date and time to schedule this post.', 'post_form_schedule_input', true);
+         }
+         if (at.getTime() <= Date.now()) {
+            const msg = 'That time has already passed. Pick a future time or choose Publish now.';
+            setScheduleError(msg);
+            return failOn(msg, 'post_form_schedule_input', true);
+         }
+         publishedAt = at.toISOString();
+      }
+      setScheduleError(null);
+      setFormError(null);
+
+      // Clear the backup now; it is put back if the save fails (see the
+      // `submitting` effect). Without a `submitting` prop we can't observe the
+      // request, so fall back to re-backing-up after a fixed delay.
+      removeStoredDraft(storageKey);
+      awaitingSaveRef.current = true;
+      if (submitting === undefined) {
+         setTimeout(() => {
+            awaitingSaveRef.current = false;
+         }, RESTORE_BACKUP_AFTER_SAVE_MS);
+      }
+
       onSubmit({
          title: draft.title.trim(),
          slug: draft.slug.trim() || generateSlug(draft.title),
          excerpt: draft.excerpt.trim(),
          coverImage: draft.coverImage.trim() || null,
          sourceUrl: draft.sourceUrl.trim() || null,
-         // Tags are stored as String[] on the backend — split, trim, drop empties.
-         tags: draft.tags
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean),
+         tags: parseTags(draft.tags),
          content: draft.content,
-         published: draft.published,
+         published: draft.mode !== 'draft',
+         // Publish now sends null so an already-live post keeps its original
+         // date instead of jumping to the top of the blog.
+         publishedAt,
       });
    };
 
+   // The primary button names what it will do.
+   const wasLive = !!initial?.published && !isFuture(initial?.publishedAt);
+   const wasScheduled = !!initial?.published && isFuture(initial?.publishedAt);
+   const primaryLabel = submitting
+      ? 'Saving…'
+      : draft.mode === 'draft'
+        ? 'Save draft'
+        : draft.mode === 'schedule'
+          ? wasScheduled
+             ? 'Update schedule'
+             : 'Schedule'
+          : wasLive
+            ? 'Update'
+            : 'Publish';
+
+   const statusText = submitting
+      ? 'Saving…'
+      : backup === 'pending'
+        ? 'Unsaved changes'
+        : backup === 'saved'
+          ? 'Saved locally'
+          : backup === 'blocked'
+            ? 'Unsaved changes · browser storage is off'
+            : isEditing
+              ? 'No unsaved changes'
+              : 'New post';
+
+   const modeLabel = PUBLISH_OPTIONS.find((o) => o.mode === draft.mode)?.label ?? '';
+   const tags = parseTags(draft.tags);
+   const previewDate =
+      draft.mode === 'schedule' && draft.scheduleAt
+         ? new Date(draft.scheduleAt)
+         : initial?.publishedAt && wasLive
+           ? new Date(initial.publishedAt)
+           : new Date();
+
+   const writingHeader = (
+      <>
+         <CoverImageField
+            value={draft.coverImage}
+            onChange={setField('coverImage')}
+            disabled={submitting}
+         />
+         <textarea
+            id="post_form_title"
+            ref={titleRef}
+            className="post_editor_title"
+            value={draft.title}
+            onChange={setField('title')}
+            onKeyDown={enterMovesTo(subtitleRef)}
+            placeholder="Title"
+            aria-label="Post title"
+            rows={1}
+            autoFocus={!isEditing}
+            disabled={submitting}
+         />
+         <textarea
+            id="post_form_subtitle"
+            ref={subtitleRef}
+            className="post_editor_subtitle"
+            value={draft.excerpt}
+            onChange={setField('excerpt')}
+            onKeyDown={enterMovesTo(bodyRef)}
+            placeholder="Add a subtitle..."
+            aria-label="Subtitle (shown on the blog list)"
+            rows={1}
+            disabled={submitting}
+         />
+      </>
+   );
+
    return (
-      <form className="post_form" onSubmit={handleSubmit}>
-         <label className="blog_field">
-            <span>Title</span>
-            <input
-               type="text"
-               value={draft.title}
-               onChange={setField('title')}
-               placeholder="Post title"
-               required
-               autoFocus
-               disabled={submitting}
-            />
-         </label>
-
-         <label className="blog_field">
-            <span>Slug</span>
-            <input
-               type="text"
-               value={draft.slug}
-               onChange={handleSlugChange}
-               placeholder="post-url-slug"
-               required
-               disabled={submitting}
-            />
-            <small className="text-light post_form_help">
-               Used in the post URL. Auto-generated from title until you edit it.
-            </small>
-         </label>
-
-         <label className="blog_field">
-            <span>Excerpt</span>
-            <input
-               type="text"
-               value={draft.excerpt}
-               onChange={setField('excerpt')}
-               placeholder="One-line summary shown on the blog list"
-               required
-               disabled={submitting}
-            />
-         </label>
-
-         <label className="blog_field">
-            <span>Cover image URL <small className="text-light">(optional)</small></span>
-            <input
-               type="url"
-               value={draft.coverImage}
-               onChange={setField('coverImage')}
-               placeholder="https://example.com/cover.jpg"
-               disabled={submitting}
-            />
-         </label>
-
-         <label className="blog_field">
-            <span>Original post link <small className="text-light">(optional: LinkedIn, Facebook, Instagram…)</small></span>
-            <input
-               type="url"
-               value={draft.sourceUrl}
-               onChange={setField('sourceUrl')}
-               placeholder="https://www.linkedin.com/posts/..."
-               disabled={submitting}
-            />
-            <small className="text-light post_form_help">
-               Shows a little platform logo on the post that links back to the original.
-            </small>
-         </label>
-
-         <label className="blog_field">
-            <span>Tags <small className="text-light">(separate with commas or spaces, # optional)</small></span>
-            <input
-               type="text"
-               value={draft.tags}
-               onChange={setField('tags')}
-               placeholder="react, graphql, tutorial"
-               disabled={submitting}
-            />
-         </label>
-
-         <div className="blog_field">
-            <span>Content</span>
-            <MarkdownEditor
-               value={draft.content}
-               onChange={setField('content')}
-               placeholder="Write your post in markdown."
-            />
+      <form className="post_editor" onSubmit={handleSubmit} noValidate>
+         <div className="post_editor_bar">
+            <div className="post_editor_bar_left">
+               <button
+                  type="button"
+                  className="post_editor_icon_btn"
+                  onClick={handleCancel}
+                  disabled={submitting}
+                  aria-label="Cancel and go back to posts"
+                  title="Back to posts"
+               >
+                  <AiOutlineArrowLeft aria-hidden />
+               </button>
+               <span
+                  className={`post_editor_status is-${submitting ? 'saving' : backup}`}
+                  title={
+                     backup === 'saved'
+                        ? 'Kept in this browser only. Use the save button to store it on the server.'
+                        : undefined
+                  }
+               >
+                  {statusText}
+               </span>
+               {/* WHY: the visible status flips on every typing pause, so it is
+                   not a live region. Only states that need attention are announced. */}
+               <span className="post_editor_sr" role="status">
+                  {submitting
+                     ? 'Saving…'
+                     : backup === 'blocked'
+                       ? 'Browser storage is off. Unsaved changes are not backed up.'
+                       : ''}
+               </span>
+            </div>
+            <div className="post_editor_bar_right">
+               <button
+                  type="button"
+                  className="post_editor_icon_btn post_editor_settings_jump"
+                  onClick={() => {
+                     setSettingsOpen(true);
+                     requestAnimationFrame(() =>
+                        document
+                           .getElementById('post_editor_settings')
+                           ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                     );
+                  }}
+                  aria-label="Post settings"
+                  title="Post settings"
+               >
+                  <AiOutlineSetting aria-hidden />
+               </button>
+               <button
+                  type="button"
+                  className="btn post_editor_preview_btn"
+                  onClick={() => setPreview((p) => !p)}
+                  aria-pressed={preview}
+               >
+                  {preview ? <AiOutlineEdit aria-hidden /> : <AiOutlineEye aria-hidden />}
+                  <span>{preview ? 'Edit' : 'Preview'}</span>
+               </button>
+               <button type="submit" className="btn btn-primary post_editor_primary" disabled={submitting}>
+                  {primaryLabel}
+               </button>
+            </div>
          </div>
 
-         <label className="post_form_publish">
-            <input
-               type="checkbox"
-               checked={draft.published}
-               onChange={(e) => setDraft({ ...draft, published: e.target.checked })}
-               disabled={submitting}
-            />
-            <span>
-               <strong>Published</strong>
-               <br />
-               <small className="text-light">
-                  Unchecked = draft. Drafts are visible only to you.
-               </small>
-            </span>
-         </label>
+         {restored && (
+            <div className="post_editor_notice" role="status">
+               <span>Restored your unsaved changes.</span>
+               <button type="button" className="post_editor_text_btn" onClick={discardRestored}>
+                  Discard
+               </button>
+            </div>
+         )}
+         {formError && (
+            <p className="post_editor_error" role="alert">
+               {formError}
+            </p>
+         )}
 
-         <div className="post_form_actions">
-            <button type="button" className="btn" onClick={onCancel} disabled={submitting}>
-               Cancel
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-               {submitting ? 'Saving…' : submitLabel || 'Save'}
-            </button>
+         <div className="post_editor_layout">
+            <div className="post_editor_main">
+               {/* Kept mounted (just hidden) during preview so the textarea's
+                   undo history and the cursor position survive the toggle. */}
+               <div hidden={preview}>
+                  <MarkdownEditor
+                     variant="writing"
+                     header={writingHeader}
+                     value={draft.content}
+                     onChange={setField('content')}
+                     placeholder="Start writing..."
+                     textareaLabel="Post body (markdown)"
+                     textareaRef={bodyRef}
+                     paused={preview}
+                     disabled={submitting}
+                  />
+               </div>
+
+               {preview && (
+                  <div className="post_editor_preview">
+                     <h2 className="blog_header_title">{draft.title.trim() || 'Untitled post'}</h2>
+                     {draft.excerpt.trim() && (
+                        <p className="post_editor_preview_subtitle">{draft.excerpt.trim()}</p>
+                     )}
+                     <article className="blog_view">
+                        <div className="blog_view_meta">
+                           <span>{formatPreviewDate(previewDate)}</span>
+                           {tags.length > 0 && (
+                              <div className="blog_tags">
+                                 {tags.map((tag) => (
+                                    <span key={tag} className="blog_tag">
+                                       {tag}
+                                    </span>
+                                 ))}
+                              </div>
+                           )}
+                           {isHttpUrl(draft.sourceUrl.trim()) && (
+                              <SourceBadge url={draft.sourceUrl.trim()} className="blog_source_link--inline" />
+                           )}
+                        </div>
+                        {draft.coverImage && (
+                           <img src={draft.coverImage} alt="" className="blog_view_cover" />
+                        )}
+                        {draft.content.trim() ? (
+                           <Suspense fallback={<p className="text-light">Loading preview…</p>}>
+                              <PostPreview content={draft.content} />
+                           </Suspense>
+                        ) : (
+                           <p className="text-light">Nothing written yet. Switch back to Edit and start writing.</p>
+                        )}
+                     </article>
+                  </div>
+               )}
+            </div>
+
+            <aside
+               id="post_editor_settings"
+               className={`post_editor_settings ${settingsOpen ? 'is-open' : ''}`}
+            >
+               {/* Phones: a toggle. Wide screens: a plain heading (CSS swaps them). */}
+               <button
+                  type="button"
+                  className="post_editor_settings_toggle"
+                  onClick={() => setSettingsOpen((o) => !o)}
+                  aria-expanded={settingsOpen}
+                  aria-controls="post_editor_settings_body"
+               >
+                  <AiOutlineSetting aria-hidden />
+                  <span>Post settings</span>
+                  <small className="text-light">{modeLabel}</small>
+                  <AiOutlineDown aria-hidden className="post_editor_settings_chevron" />
+               </button>
+               <h3 className="post_editor_settings_heading">Post settings</h3>
+
+               <div id="post_editor_settings_body" className="post_editor_settings_body">
+                  <fieldset className="post_form_publish" disabled={submitting}>
+                     <legend className="post_form_publish_legend">Visibility</legend>
+                     <div className="post_form_publish_options" role="radiogroup">
+                        {PUBLISH_OPTIONS.map(({ mode, label, help }) => (
+                           <label
+                              key={mode}
+                              className={`post_form_publish_option ${draft.mode === mode ? 'active' : ''}`}
+                           >
+                              <input
+                                 type="radio"
+                                 name="publish_mode"
+                                 value={mode}
+                                 checked={draft.mode === mode}
+                                 onChange={() => setMode(mode)}
+                              />
+                              <span>
+                                 <strong>{label}</strong>
+                                 <br />
+                                 <small className="text-light">{help}</small>
+                              </span>
+                           </label>
+                        ))}
+                     </div>
+
+                     {draft.mode === 'schedule' && (
+                        // The label wraps only the text and the input so the hint and error are
+                        // announced as the input's description (aria-describedby), not its name.
+                        <div className="blog_field post_form_schedule">
+                           <label htmlFor="post_form_schedule_input">Publish at</label>
+                           <input
+                              id="post_form_schedule_input"
+                              type="datetime-local"
+                              value={draft.scheduleAt}
+                              // No min attribute on purpose: it would make the browser's
+                              // picker the source of truth instead of the inline error
+                              // that handleSubmit shows.
+                              onChange={(e) => {
+                                 setScheduleError(null);
+                                 setFormError(null);
+                                 setDraft((prev) => ({ ...prev, scheduleAt: e.target.value }));
+                              }}
+                              aria-invalid={!!scheduleError}
+                              aria-describedby={
+                                 scheduleError
+                                    ? 'post_form_schedule_hint post_form_schedule_error'
+                                    : 'post_form_schedule_hint'
+                              }
+                           />
+                           <small id="post_form_schedule_hint" className="text-light post_form_help">
+                              Time is in your timezone ({timeZone}). The post appears on the blog automatically once this time passes.
+                           </small>
+                           {scheduleError && (
+                              <small id="post_form_schedule_error" className="post_form_error" role="alert">
+                                 {scheduleError}
+                              </small>
+                           )}
+                        </div>
+                     )}
+                  </fieldset>
+
+                  <label className="blog_field">
+                     <span>URL slug</span>
+                     <input
+                        type="text"
+                        value={draft.slug}
+                        onChange={handleSlugChange}
+                        placeholder="post-url-slug"
+                        disabled={submitting}
+                        spellCheck={false}
+                     />
+                     <small className="text-light post_form_help">
+                        /blog/{draft.slug.trim() || 'your-post'} · auto-generated from the title until you edit it.
+                     </small>
+                  </label>
+
+                  <label className="blog_field">
+                     <span>Tags</span>
+                     <input
+                        type="text"
+                        value={draft.tags}
+                        onChange={setField('tags')}
+                        placeholder="react, graphql, tutorial"
+                        disabled={submitting}
+                     />
+                     <small className="text-light post_form_help">
+                        Separate with commas or spaces, # optional.
+                     </small>
+                  </label>
+
+                  <label className="blog_field">
+                     <span>
+                        Original post link <small className="text-light">(optional)</small>
+                     </span>
+                     <input
+                        id="post_form_source"
+                        type="url"
+                        value={draft.sourceUrl}
+                        onChange={setField('sourceUrl')}
+                        placeholder="https://www.linkedin.com/posts/..."
+                        disabled={submitting}
+                     />
+                     <small className="text-light post_form_help">
+                        LinkedIn, Facebook, Instagram and so on. Shows a small platform logo on the post that links back to the original.
+                     </small>
+                  </label>
+               </div>
+            </aside>
          </div>
       </form>
    );

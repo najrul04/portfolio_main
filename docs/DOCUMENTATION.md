@@ -113,6 +113,39 @@ backend/
     `[published, createdAt]` for listing queries.
   - `Admin` — email + passwordHash.
   - `Image` — filename, mimeType, `data Bytes`, denormalized `size`.
+  - `Testimonial` — visitor-submitted review: name, designation, country,
+    email (admin-only, never public), review, optional `linkedinUrl` and
+    `photoImageId` (points at an `Image` row named `testimonial-photo.*`),
+    `status` enum `PENDING | APPROVED | REJECTED`, `approvedAt`. Indexed on
+    `[status, createdAt]`. Migration `20261129120000_add_testimonials`.
+- **Blog social (reactions, comments, LinkedIn import):** models `PostReaction`
+  (unique per `postId` + `visitorId`, enum `ReactionType` LIKE/LOVE/HAHA/
+  INSIGHTFUL/CELEBRATE/WOW) and `Comment` (name, optional private email, body,
+  `isAuthor`), both cascade-deleted with their Post. Migration
+  `20261130120000_blog_social`. `Post` gains `reactionCount`/`commentCount`
+  (loaded with the post query, no N+1), `reactionCounts`, `myReaction(visitorId)`.
+  Public: `postReactions`, `comments`, `react(postId, visitorId, type)` (type null =
+  remove; sets end state so double clicks can't undo each other), `addComment`
+  (honeypot `website`, max 2 links, 2-2000 chars; an admin JWT marks it Author).
+  Admin: `adminComments`, `deleteComment`. Limits in `rateLimit.ts`. LinkedIn backup:
+  admin REST `POST /admin/linkedin-import` (multipart `file` = export ZIP or
+  `Shares.csv`, `publish`, `dryRun`), parsed with hand-written `lib/csv.ts` +
+  `lib/zip.ts` (Node zlib, zip-bomb cap, no ZIP64); `lib/linkedinImport.ts` dedupes
+  by LinkedIn post id in `sourceUrl`, numbers new posts by date, one `createMany`.
+- **Testimonial submissions:** public `submitTestimonial` mutation +
+  public `POST /testimonial-photos` (multipart field `photo`, 2MB, JPEG/PNG/WebP
+  checked by magic bytes, returns `{ id }`). Public `approvedTestimonials`
+  query (type `PublicTestimonial`, no email). Admin: `testimonials(status)`,
+  `setTestimonialStatus`, `deleteTestimonial`, `deletePendingTestimonials`.
+  Abuse limits (`src/lib/rateLimit.ts`, in-memory per IP, reset on restart):
+  20 attempts/h, 3 saved submissions/h, 5 photo uploads/h; honeypot field
+  `website`; one pending submission per email; 200-pending cap. A testimonial
+  photo is served by `GET /images/:id` only once its testimonial is APPROVED;
+  the admin panel gets HMAC-signed 1h preview links (keyed on `JWT_SECRET`).
+  Unattached photos older than 1h are cleaned up (`src/lib/testimonialPhotos.ts`).
+  New submissions email the owner via Resend from the backend
+  (`src/lib/mailer.ts`, fire-and-forget: the row is saved even if email fails).
+  `app.set('trust proxy', 1)` so `req.ip` is the real client IP on Render.
 - **Scripts:** `dev` (nodemon + ts-node), `predev` (auto-frees the port — see
   §7), `build` (tsc + prisma generate), `seed`, `admin:update`,
   `prisma:migrate`, `prisma:studio`.
@@ -165,6 +198,61 @@ backend/
   Until najrul.com is verified in Resend, sender must stay
   `onboarding@resend.dev` and Resend only delivers to the account owner's own
   email — sign up with the inbox that should receive the messages.
+- **Blog post page:** `components/blog/PostReactions.tsx` (anonymous visitor id
+  from `lib/visitorId.ts`, optimistic, one request in flight), `ShareBar.tsx` (copy
+  link, LinkedIn, X, WhatsApp, Facebook, native share), `PostComments.tsx`. Blog
+  list cards show reaction + comment counts. `/admin` gains "Import from LinkedIn"
+  (`components/admin/LinkedInImportPanel.tsx`: preview via dry run, flags possible
+  duplicates, then import) and a Comments tab (`CommentsPanel.tsx`). The dock's
+  Blog link opens in a new tab.
+- **Scheduled posting (2026-11-30):** the post editor's Visibility box offers
+  Draft / Publish now / Schedule. Schedule shows a native `datetime-local`
+  picker in the admin's own timezone (shown as a hint); the form converts it to
+  a UTC ISO instant and refuses an empty or past time inline. `Post.publishedAt`
+  (nullable, migration `20261130130000_scheduled_posts`, backfilled from
+  `createdAt` for already-published posts) holds the go-live instant; a post is
+  **live** only when `published = true AND publishedAt <= now()`, applied by one
+  helper (`backend/src/lib/postVisibility.ts`) on every public read (posts list,
+  tags, post by slug, reactions/comments access). **No cron or job runner:**
+  visibility is computed at read time, so a sleeping Render instance cannot
+  "miss" a publish; the first request after the time sees the post. Public lists
+  sort by `publishedAt desc` and show `publishedAt` (fallback `createdAt`) as the
+  post date. "Publish now" on an already-live post sends `publishedAt: null`, so
+  the backend keeps its original date. `/admin` shows a blue
+  `Scheduled · <local date time>` badge (server-computed `scheduled` field), a
+  Scheduled status filter, and the eye toggle on a scheduled post publishes it
+  now. Caching: public blog data is fetched client-side by Apollo
+  (`cache-and-network`), so a post appears on the next visit after its time;
+  only the post page's OG metadata (`app/blog/[slug]/layout.tsx`,
+  `revalidate: 300`) can lag up to 5 minutes after go-live.
+- **Admin post editor (2026-11-30):** `PostForm.tsx` is a Substack-style
+  writing mode: a sticky top bar (back arrow, save status at left; Post
+  settings, Preview and the primary action at right), a sticky formatting
+  toolbar, then a borderless auto-growing Title, subtitle (the excerpt) and
+  body (`lib/useAutoGrow.ts`) inside the same card and typography as the
+  published article, so writing looks like the finished post. Slug, tags,
+  original post link and Draft / Publish now / Schedule live in a "Post
+  settings" panel (collapsible below the editor, a sticky side column at
+  1200px+). **Cover image:** `components/blog/CoverImageField.tsx` uploads from
+  the PC (click or drag and drop) through the shared `lib/uploadImage.ts`
+  (same `POST /images` endpoint, 5MB cap and checks the markdown editor uses),
+  with a "use a link instead" fallback. **Local draft autosave:** the form is
+  copied to `localStorage` (`admin_post_draft:<id|new>`, 800ms debounce, also
+  flushed on unmount) and restored with a notice; the copy is cleared on a
+  successful save or discard and put back if a save fails. The admin
+  section panels (Posts / Comments / Testimonials) now stay mounted and are
+  hidden instead of unmounted, so switching tabs never loses an open post.
+  **Posts list:** Published / Scheduled / Drafts sub-tabs with counts (they
+  follow the search); a scheduled post moves to Published once its time
+  passes. Both tab rows support arrow, Home and End keys. The floating
+  bottom dock (`Nav.tsx`) is hidden on `/admin`.
+- **Testimonials:** `components/sections/Testimonials.tsx` merges the static
+  `testimonialData` with `approvedTestimonials` from the backend (falls back to
+  static only if the backend is down), shows the total count, and a "+" button
+  opens `TestimonialFormModal.tsx` (photo upload with preview, honeypot; backdrop
+  click does not close it, X/Esc do). Approved entries use source `'Website'`.
+  `/admin` has a Testimonials tab (`components/admin/TestimonialsPanel.tsx`):
+  approve / reject / delete, plus "Delete all pending" for spam.
 
 ## 5. Environment variables
 
@@ -173,7 +261,10 @@ backend/
 | backend | `DATABASE_URL` | Postgres connection string |
 | backend | `PORT` | listen port (default 4000; local dev uses 4001) |
 | backend | `CORS_ORIGIN` | comma-separated allowed origins |
-| backend | `JWT_SECRET` | JWT signing secret |
+| backend | `JWT_SECRET` | JWT signing secret (also signs admin testimonial photo preview links) |
+| backend | `RESEND_API_KEY` | Resend key for the new-testimonial email to the owner (same key as the frontend; without it submissions still save, no email) |
+| backend | `CONTACT_TO_EMAIL` / `CONTACT_FROM_EMAIL` | optional, same defaults as the contact form |
+| backend | `ADMIN_PANEL_URL` | link in the new-testimonial email (default `https://najrul.com/admin`) |
 | frontend | `NEXT_PUBLIC_GRAPHQL_URL` | GraphQL endpoint (inlined into bundle) |
 | frontend | `RESEND_API_KEY` | Resend API key for the contact form (server-side only — no `NEXT_PUBLIC`; set in `.env.local` and on Vercel) |
 | frontend | `CONTACT_TO_EMAIL` | contact form recipient (optional, defaults to nazrul2517@gmail.com — must be the Resend account owner email until the domain is verified) |
@@ -252,6 +343,40 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-11-30** — **CORS allows own subdomains** (`backend/src/index.ts`): testing.najrul.com
+  couldn't load the blog because Render's `CORS_ORIGIN` only listed najrul.com. One shared
+  `corsPolicy` now allows `CORS_ORIGIN` entries plus any `https://*.najrul.com`.
+- **2026-11-30** — **Admin writing mode** (branch `56-blog-social`): cover image upload from the PC
+  (drag and drop or picker, shared `lib/uploadImage.ts`), local draft autosave so a post survives a
+  tab switch or reload (admin tabs also stay mounted now), Published / Scheduled / Drafts sub-tabs
+  replacing the wrapping Scheduled badge, Substack-style editor (title, subtitle, body written like
+  the article, Post settings panel), and the dock hidden on `/admin`.
+- **2026-11-30** — **Comment name optional** (branch `56-blog-social`): visitors skipped the
+  required name field, so a blank name now posts as "Guest" (backend fallback in `addComment`,
+  `CommentInput.name` nullable). Name and email are remembered in the browser's localStorage
+  (`blog_commenter`, try/catch, works without storage).
+- **2026-11-30** — **Scheduled blog posts** (branch `56-blog-social`): admin picks Draft, Publish
+  now or Schedule (date/time picker); posts go live automatically once `publishedAt` passes, with
+  visibility computed at read time (no cron, so Render sleeping is fine). New nullable
+  `Post.publishedAt` + migration `20261130130000_scheduled_posts` (additive, backfills published
+  posts from `createdAt`; not yet applied). Public dates and ordering use `publishedAt`; admin list
+  gets a Scheduled badge and filter.
+
+- **2026-11-30** — **Blog social upgrade** (branch `56-blog-social`): reactions (6 LinkedIn-style),
+  comments shown instantly with spam limits, share bar, counts on list cards, admin Comments tab,
+  and LinkedIn export import so LinkedIn posts are backed up on the site (LinkedIn's API does not
+  allow reading personal posts). Migration applied to Neon 2026-11-30. Dock Blog link opens in a new tab.
+
+- **2026-11-29** — **Visitor testimonials with admin approval** (branch `55-testimonial-submit`).
+  "+" button and form on the Testimonials section (name, designation, country, email, optional
+  photo + LinkedIn, date set by the system), total count label, approved ones join the rail.
+  New `Testimonial` model + migration (applied to Neon 2026-11-29), public submit + photo upload
+  with rate limits/honeypot, admin moderation tab, owner email via Resend from the backend. Also:
+  dock order now ends Resume, Blog (Blog at the far right).
+- **2026-11-30** — **Testimonial "+" button and form switched off** (commented out in
+  `Testimonials.tsx`, lines marked `SUBMIT FORM`). Count label, approved entries, backend and the
+  admin tab stay; uncomment those lines to turn submissions back on.
 
 - **2026-11-29** — **One section width + Portfolio invite card.** New `--container-max: 1120px`
   token; `.container`, `.about_story`, `.portfolio_container`, `.testimonials_layout`,

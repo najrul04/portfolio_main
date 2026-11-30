@@ -152,10 +152,11 @@ const Nav = () => {
    // Hide the bottom dock on the blog and the resume viewer. Both have their
    // own back link; the dock just adds visual noise and overlaps the content
    // (it floated right over the PDF on /resume).
-   // (Admin keeps its own floating top-right pill instead of the dock.)
+   // Admin hides it too: it floated over the post editor and the posts table,
+   // and admin has its own header pill for navigation.
    // MUST live below all hooks — early-returning before useEffect violates the
    // Rules of Hooks and crashes the whole tree on route change.
-   if (pathname.startsWith('/blog') || pathname === '/resume') return null;
+   if (pathname.startsWith('/blog') || pathname === '/resume' || pathname.startsWith('/admin')) return null;
 
    // Section links use href="/#section" so they work from any route:
    // on the home page the browser scrolls to the anchor; on /blog it navigates
@@ -169,7 +170,7 @@ const Nav = () => {
              admin has its own floating pill there) is shown by nav.css ONLY
              at mobile widths. */}
          {onHome && (
-            <Link href="/blog" className="mobile_blog_link" title="Read the blog">
+            <Link href="/blog" className="mobile_blog_link" title="Read the blog" target="_blank" rel="noreferrer">
                <BiNews /> Blogs
             </Link>
          )}
@@ -230,7 +231,13 @@ const Nav = () => {
             >
                <RiMessage2Line />
             </a>
+            {/* Resume opens the /resume viewer in a new tab, like the CTA button,
+                so the visitor keeps their place on the portfolio. */}
+            <a href="/resume" title="Resume" target="_blank" rel="noreferrer">
+               <FiFileText />
+            </a>
             {/*
+               Blog sits last, at the far right of the dock.
                Blog uses next/link <Link> instead of <a> so Next handles client-side
                navigation (no full page reload). Public reading entry — admin lives at
                /admin (intentionally not linked here so visitors don't see an admin button).
@@ -238,15 +245,12 @@ const Nav = () => {
             <Link
                href="/blog"
                title="Blog"
+               target="_blank"
+               rel="noreferrer"
                className={pathname === '/blog' ? 'active' : ''}
             >
                <BiNews />
             </Link>
-            {/* Resume opens the /resume viewer in a new tab, like the CTA button,
-                so the visitor keeps their place on the portfolio. */}
-            <a href="/resume" title="Resume" target="_blank" rel="noreferrer">
-               <FiFileText />
-            </a>
             <span className="tilt_glare" aria-hidden="true" />
          </motion.nav>
          </div>

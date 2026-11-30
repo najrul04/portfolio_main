@@ -214,7 +214,18 @@
 }
 
 .admin_col_date {
-   width: 9rem;
+   width: 11rem;
+}
+
+/* Dates stay on one line ("Dec 1, 9:00 PM"); the relative hint sits under it. */
+.admin_date_main {
+   white-space: nowrap;
+}
+
+.admin_date_hint {
+   margin-top: 0.15rem;
+   font-size: var(--text-xs);
+   white-space: nowrap;
 }
 
 .admin_col_actions {
@@ -231,12 +242,16 @@
    gap: 0.3rem;
 }
 
+/* Compact single-line pill. nowrap so a pill never breaks into a multi-line
+   blob in a narrow column; keep the text inside it to one or two words. */
 .admin_status {
    display: inline-block;
    padding: 0.2rem 0.55rem;
    border-radius: 999px;
    font-size: 0.75rem;
    font-weight: 500;
+   line-height: 1.4;
+   white-space: nowrap;
 }
 
 .admin_status--published {
@@ -247,6 +262,13 @@
 .admin_status--draft {
    background: rgba(245, 158, 11, 0.15);
    color: #f59e0b;
+}
+
+/* Scheduled = published but not live yet. Info blue sits between draft amber
+   and published green. */
+.admin_status--scheduled {
+   background: color-mix(in srgb, var(--color-info) 15%, transparent);
+   color: var(--color-info);
 }
 
 /* ── Responsive ────────────────────────────────────────── */
@@ -308,5 +330,253 @@
    .admin_actions {
       justify-content: flex-start;
       margin-top: 0.4rem;
+   }
+}
+
+/* ── Section tabs (Posts | Testimonials) ───────────────── */
+
+.admin_tabs {
+   display: flex;
+   gap: var(--space-2);
+   margin: calc(-1 * var(--space-4)) 0 var(--space-6);
+   border-bottom: 1px solid var(--color-border);
+}
+
+.admin_tab {
+   padding: var(--space-2) var(--space-4);
+   background: none;
+   border: none;
+   border-bottom: 2px solid transparent;
+   margin-bottom: -1px;
+   color: var(--color-text-muted);
+   font: inherit;
+   font-size: var(--text-sm);
+   cursor: pointer;
+   transition: var(--transition);
+}
+
+.admin_tab:hover {
+   color: var(--color-text-primary);
+}
+
+.admin_tab.active {
+   color: var(--color-accent);
+   border-bottom-color: var(--color-accent);
+}
+
+/* ── Testimonial moderation ────────────────────────────── */
+
+.admin_status--pending {
+   background: color-mix(in srgb, var(--color-warning) 15%, transparent);
+   color: var(--color-warning);
+}
+
+.admin_status--approved {
+   background: color-mix(in srgb, var(--color-success) 15%, transparent);
+   color: var(--color-success);
+}
+
+.admin_status--rejected {
+   background: color-mix(in srgb, var(--color-danger) 15%, transparent);
+   color: var(--color-danger);
+}
+
+.admin_testimonial_summary {
+   font-size: var(--text-sm);
+}
+
+.admin_testimonial_toolbar_end {
+   display: flex;
+   align-items: center;
+   gap: var(--space-4);
+   flex-wrap: wrap;
+}
+
+.admin_testimonial_list {
+   display: flex;
+   flex-direction: column;
+   gap: var(--space-4);
+}
+
+.admin_testimonial_card {
+   padding: var(--space-4) var(--space-6);
+   background: var(--color-bg-variant);
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-md);
+}
+
+.admin_testimonial_top {
+   display: flex;
+   align-items: flex-start;
+   gap: var(--space-4);
+}
+
+.admin_testimonial_avatar {
+   width: 3.2rem;
+   height: 3.2rem;
+   flex-shrink: 0;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   overflow: hidden;
+   border-radius: var(--radius-full);
+   border: 1px solid var(--color-border-strong);
+   background: var(--color-accent-soft);
+   color: var(--color-text-primary);
+   font-weight: 500;
+}
+
+.admin_testimonial_avatar img {
+   width: 100%;
+   height: 100%;
+   object-fit: cover;
+}
+
+.admin_testimonial_who {
+   flex: 1;
+   min-width: 0;
+}
+
+.admin_testimonial_sub {
+   font-size: var(--text-sm);
+}
+
+.admin_testimonial_links {
+   display: flex;
+   flex-wrap: wrap;
+   gap: var(--space-3);
+   margin-top: var(--space-1);
+   font-size: var(--text-sm);
+   overflow-wrap: anywhere;
+}
+
+.admin_testimonial_state {
+   display: flex;
+   flex-direction: column;
+   align-items: flex-end;
+   gap: var(--space-1);
+   flex-shrink: 0;
+}
+
+.admin_testimonial_date {
+   font-size: var(--text-xs);
+}
+
+.admin_testimonial_review {
+   margin: var(--space-4) 0;
+   font-size: var(--text-sm);
+   line-height: 1.7;
+   color: var(--color-text-primary);
+   white-space: pre-line;
+   overflow-wrap: anywhere;
+}
+
+.admin_testimonial_actions .btn {
+   padding: var(--space-2) var(--space-4);
+   font-size: var(--text-sm);
+}
+
+.admin_testimonial_actions button:disabled {
+   opacity: 0.6;
+   cursor: not-allowed;
+}
+
+@media screen and (max-width: 700px) {
+   .admin_testimonial_top {
+      flex-wrap: wrap;
+   }
+
+   .admin_testimonial_state {
+      align-items: flex-start;
+      width: 100%;
+   }
+
+   .admin_testimonial_actions {
+      flex-wrap: wrap;
+      justify-content: flex-start;
+   }
+}
+
+/* ── Panels kept mounted (admin/page.tsx) ──────────────── */
+
+/* WHY !important: all three panels stay mounted so an open editor survives a
+   tab switch. The hidden attribute must win over any display rule a panel's
+   own classes might set. */
+.admin_panel[hidden] {
+   display: none !important;
+}
+
+/* ── Post status sub-tabs (Published | Scheduled | Drafts) ── */
+
+.admin_segments {
+   display: inline-flex;
+   flex-wrap: wrap;
+   gap: var(--space-1);
+   padding: var(--space-1);
+   margin-bottom: var(--space-4);
+   background: var(--color-bg-variant);
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-full);
+   max-width: 100%;
+}
+
+.admin_segment {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-2);
+   padding: var(--space-1) var(--space-4);
+   min-height: 2.2rem;
+   background: none;
+   border: none;
+   border-radius: var(--radius-full);
+   color: var(--color-text-muted);
+   font: inherit;
+   font-size: var(--text-sm);
+   white-space: nowrap;
+   cursor: pointer;
+   transition: var(--transition);
+}
+
+.admin_segment:hover {
+   color: var(--color-text-primary);
+}
+
+.admin_segment:focus-visible {
+   outline: 2px solid var(--color-accent);
+   outline-offset: 1px;
+}
+
+.admin_segment.active {
+   background: var(--color-accent-soft);
+   color: var(--color-accent);
+}
+
+.admin_segment_count {
+   min-width: 1.4rem;
+   padding: 0 0.4rem;
+   border-radius: var(--radius-full);
+   background: var(--color-border);
+   color: inherit;
+   font-size: var(--text-xs);
+   line-height: 1.4rem;
+   text-align: center;
+}
+
+@media screen and (max-width: 700px) {
+   /* Phone width: the three segments share the row evenly instead of
+      wrapping onto a second line. */
+   .admin_segments {
+      display: flex;
+   }
+
+   .admin_segment {
+      flex: 1;
+      justify-content: center;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-2);
+   }
+
+   .admin_col_date {
+      width: auto;
    }
 }

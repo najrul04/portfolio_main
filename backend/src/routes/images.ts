@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from 'express'
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
 import { requireRestAuth } from '../middleware/auth.middleware';
+import { isTestimonialPhoto, verifyPhotoSignature } from '../lib/testimonialPhotos';
 
 const router = Router();
 
@@ -81,11 +82,34 @@ router.get('/images/:id', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'Image not found' });
    }
 
+   // Visitor testimonial photos are only public once their testimonial is
+   // APPROVED. WHY: otherwise the public upload endpoint would work as a free
+   // image host, and rejected or abandoned photos would stay reachable.
+   // The admin panel previews pending photos through a short-lived signed URL.
+   let cacheControl = 'public, max-age=31536000, immutable';
+   if (isTestimonialPhoto(image.filename)) {
+      if (verifyPhotoSignature(image.id, req.query.exp, req.query.sig)) {
+         cacheControl = 'private, no-store';
+      } else {
+         const approved = await prisma.testimonial.count({
+            where: { photoImageId: image.id, status: 'APPROVED' },
+         });
+         if (approved === 0) {
+            return res.status(404).json({ error: 'Image not found' });
+         }
+         // Short cache: the owner can still reject or delete it later.
+         cacheControl = 'public, max-age=300';
+      }
+   }
+
    // Image IDs are UUIDs that never change → safe to cache aggressively.
    // `immutable` tells the browser it never needs to revalidate.
    res.set('Content-Type', image.mimeType);
    res.set('Content-Length', image.size.toString());
-   res.set('Cache-Control', 'public, max-age=31536000, immutable');
+   res.set('Cache-Control', cacheControl);
+   // WHY: public uploads now exist; never let a browser sniff bytes into
+   // something other than the stored image type.
+   res.set('X-Content-Type-Options', 'nosniff');
    res.send(image.data);
 });
 

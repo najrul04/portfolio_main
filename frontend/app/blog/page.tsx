@@ -10,6 +10,8 @@ import {
    AiOutlineUnorderedList,
    AiOutlineAppstore,
    AiOutlineSearch,
+   AiOutlineLike,
+   AiOutlineComment,
 } from 'react-icons/ai';
 import { POSTS, TAGS } from '@/lib/graphql/queries';
 import Pagination from '@/components/blog/Pagination';
@@ -29,7 +31,10 @@ interface PostListItem {
    sourceUrl: string | null;
    content: string | null;
    tags: string[] | null;
+   publishedAt: string | null;
    createdAt: string;
+   reactionCount: number;
+   commentCount: number;
 }
 
 interface TagsResult {
@@ -306,7 +311,25 @@ const Blog = () => {
                               <div className="blog_card_meta">
                                  <small className="text-light">
                                     <span className="blog_card_number">#{post.number}</span>
-                                    {formatDate(post.createdAt)}
+                                    {formatDate(post.publishedAt ?? post.createdAt)}
+                                    {/* Only shown once there is something to count,
+                                        so new posts don't advertise zeros. */}
+                                    {post.reactionCount > 0 && (
+                                       <span
+                                          className="blog_card_stat"
+                                          title={`${post.reactionCount} reaction${post.reactionCount === 1 ? '' : 's'}`}
+                                       >
+                                          <AiOutlineLike aria-hidden /> {post.reactionCount}
+                                       </span>
+                                    )}
+                                    {post.commentCount > 0 && (
+                                       <span
+                                          className="blog_card_stat"
+                                          title={`${post.commentCount} comment${post.commentCount === 1 ? '' : 's'}`}
+                                       >
+                                          <AiOutlineComment aria-hidden /> {post.commentCount}
+                                       </span>
+                                    )}
                                  </small>
                                  {post.tags && post.tags.length > 0 && (
                                     <div className="blog_tags">

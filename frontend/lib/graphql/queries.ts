@@ -25,7 +25,14 @@ export const POSTS = gql`
             # a backend preview field that returns first N chars stripped.
             content
             tags
+            # Public date: publishedAt (fallback createdAt for safety).
+            publishedAt
             createdAt
+            # Counts only: both come from the posts query itself (no N+1).
+            # Never add reactionCounts / myReaction here, they cost one query
+            # per post.
+            reactionCount
+            commentCount
          }
          total
          page
@@ -57,6 +64,7 @@ export const POST_BY_SLUG = gql`
          coverImage
          sourceUrl
          tags
+         publishedAt
          createdAt
          updatedAt
       }
@@ -74,6 +82,10 @@ export const ALL_POSTS = gql`
          excerpt
          tags
          published
+         # scheduled = published with a future publishedAt (server-computed so
+         # the badge doesn't depend on the admin's clock).
+         publishedAt
+         scheduled
          createdAt
          updatedAt
       }
@@ -93,8 +105,98 @@ export const POST_BY_ID = gql`
          sourceUrl
          tags
          published
+         publishedAt
+         scheduled
          createdAt
          updatedAt
+      }
+   }
+`;
+
+// Public — approved visitor testimonials, merged into the home Testimonials
+// rail after the static ones. The public type has no email field by design.
+export const APPROVED_TESTIMONIALS = gql`
+   query ApprovedTestimonials {
+      approvedTestimonials {
+         id
+         name
+         designation
+         country
+         review
+         linkedinUrl
+         photoUrl
+         date
+      }
+   }
+`;
+
+// Admin — every submitted testimonial (optionally by status), including the
+// private email. Requires auth header.
+export const TESTIMONIALS = gql`
+   query Testimonials($status: TestimonialStatus) {
+      testimonials(status: $status) {
+         id
+         name
+         designation
+         country
+         email
+         review
+         linkedinUrl
+         photoUrl
+         status
+         approvedAt
+         createdAt
+         updatedAt
+      }
+   }
+`;
+
+// Public — reaction counts of one post plus this visitor's own reaction.
+// WHY a separate query (not fields on POST_BY_SLUG): the visitor id only
+// exists in the browser's localStorage, so it is fetched after mount.
+export const POST_REACTIONS = gql`
+   query PostReactions($postId: ID!, $visitorId: String) {
+      postReactions(postId: $postId, visitorId: $visitorId) {
+         postId
+         counts {
+            type
+            count
+         }
+         total
+         myReaction
+      }
+   }
+`;
+
+// Public — comments of a published post, oldest first. No email field.
+export const COMMENTS = gql`
+   query Comments($postId: ID!) {
+      comments(postId: $postId) {
+         id
+         postId
+         name
+         body
+         isAuthor
+         createdAt
+      }
+   }
+`;
+
+// Admin — newest comments across all posts, with the private email and the
+// post they belong to. Requires auth header.
+export const ADMIN_COMMENTS = gql`
+   query AdminComments($limit: Int) {
+      adminComments(limit: $limit) {
+         id
+         postId
+         name
+         email
+         body
+         isAuthor
+         createdAt
+         postTitle
+         postSlug
+         postPublished
       }
    }
 `;

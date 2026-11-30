@@ -7,4 +7,8 @@ import type { TokenPayload } from './lib/jwt';
 export interface GraphQLContext {
    prisma: PrismaClient;
    user: TokenPayload | null;
+   // Client IP (via `trust proxy` on Render). Used to rate-limit public mutations.
+   ip: string;
+   // Absolute API origin, e.g. https://api.example.com. Used to build image URLs.
+   baseUrl: string;
 }

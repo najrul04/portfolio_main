@@ -1,17 +1,19 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@apollo/client';
-import { FaLinkedin, FaTwitter } from 'react-icons/fa';
-import { AiOutlineLink, AiOutlineCheck } from 'react-icons/ai';
+import { FaLinkedin } from 'react-icons/fa';
 import { POSTS } from '@/lib/graphql/queries';
+import ShareBar from '@/components/blog/ShareBar';
+import PostReactions from '@/components/blog/PostReactions';
+import PostComments from '@/components/blog/PostComments';
 
 interface RelatedPost {
    id: string;
    title: string;
    slug: string;
    tags: string[] | null;
+   publishedAt: string | null;
    createdAt: string;
 }
 
@@ -31,11 +33,10 @@ const formatDate = (iso: string): string =>
    new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 
 // Everything below a post: author card with a hire-me CTA, the LinkedIn
-// discussion loop (posts mirror LinkedIn posts via sourceUrl), share buttons,
-// and "Read next" suggestions. Goal: readers become contacts, or read one
-// more post, instead of bouncing.
+// discussion loop (posts mirror LinkedIn posts via sourceUrl), reactions,
+// share buttons, comments and "Read next" suggestions. Goal: readers become
+// contacts, or read one more post, instead of bouncing.
 const PostFooter = ({ postId, title, slug, sourceUrl, tags }: PostFooterProps) => {
-   const [copied, setCopied] = useState(false);
    const firstTag = tags?.[0];
 
    // Related by first tag; a second small query of latest posts fills the
@@ -57,37 +58,13 @@ const PostFooter = ({ postId, title, slug, sourceUrl, tags }: PostFooterProps) =
       if (related.length === 3) break;
    }
 
-   const postUrl = () => `${window.location.origin}/blog/${slug}`;
-
-   const shareLinkedIn = () =>
-      window.open(
-         `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(postUrl())}`,
-         '_blank',
-         'noopener'
-      );
-
-   const shareX = () =>
-      window.open(
-         `https://twitter.com/intent/tweet?url=${encodeURIComponent(postUrl())}&text=${encodeURIComponent(title)}`,
-         '_blank',
-         'noopener'
-      );
-
-   const copyLink = async () => {
-      try {
-         await navigator.clipboard.writeText(postUrl());
-         setCopied(true);
-         window.setTimeout(() => setCopied(false), 2000);
-      } catch {
-         // clipboard unavailable (http, old browser): nothing to do
-      }
-   };
-
    // WHY div (not <footer>): footer.css styles the bare `footer` element
    // (accent gradient bg, centered text) for the site footer and it leaks
    // into any other <footer> on the page.
    return (
       <div className="post_footer">
+         <PostReactions postId={postId} />
+
          <div className="post_footer_author">
             <img
                src="/assets/najrul-avatar.webp"
@@ -118,20 +95,10 @@ const PostFooter = ({ postId, title, slug, sourceUrl, tags }: PostFooterProps) =
                   <FaLinkedin /> Join the discussion on LinkedIn
                </a>
             )}
-            <div className="post_footer_share_btns">
-               <span className="post_footer_share_label">Share:</span>
-               <button type="button" onClick={shareLinkedIn} aria-label="Share on LinkedIn">
-                  <FaLinkedin />
-               </button>
-               <button type="button" onClick={shareX} aria-label="Share on X">
-                  <FaTwitter />
-               </button>
-               <button type="button" onClick={copyLink} aria-label="Copy link">
-                  {copied ? <AiOutlineCheck /> : <AiOutlineLink />}
-               </button>
-               {copied && <span className="post_footer_copied">Copied!</span>}
-            </div>
+            <ShareBar title={title} slug={slug} />
          </div>
+
+         <PostComments postId={postId} />
 
          {related.length > 0 && (
             <div className="post_footer_next">
@@ -141,7 +108,7 @@ const PostFooter = ({ postId, title, slug, sourceUrl, tags }: PostFooterProps) =
                      <Link key={post.id} href={`/blog/${post.slug}`} className="post_footer_next_card">
                         <h5>{post.title}</h5>
                         <span>
-                           {formatDate(post.createdAt)}
+                           {formatDate(post.publishedAt ?? post.createdAt)}
                            {post.tags?.[0] ? ` · #${post.tags[0]}` : ''}
                         </span>
                      </Link>

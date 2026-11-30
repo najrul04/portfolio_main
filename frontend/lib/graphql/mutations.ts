@@ -20,6 +20,8 @@ export const CREATE_POST = gql`
          excerpt
          tags
          published
+         publishedAt
+         scheduled
          createdAt
          updatedAt
       }
@@ -35,6 +37,8 @@ export const UPDATE_POST = gql`
          excerpt
          tags
          published
+         publishedAt
+         scheduled
          updatedAt
       }
    }
@@ -51,7 +55,80 @@ export const TOGGLE_PUBLISH = gql`
       togglePublish(id: $id) {
          id
          published
+         publishedAt
+         scheduled
          updatedAt
       }
+   }
+`;
+
+// Public — visitor testimonial, saved as PENDING until approved in /admin.
+export const SUBMIT_TESTIMONIAL = gql`
+   mutation SubmitTestimonial($input: TestimonialSubmitInput!) {
+      submitTestimonial(input: $input) {
+         ok
+      }
+   }
+`;
+
+// Admin — approve / reject / move back to pending.
+export const SET_TESTIMONIAL_STATUS = gql`
+   mutation SetTestimonialStatus($id: ID!, $status: TestimonialStatus!) {
+      setTestimonialStatus(id: $id, status: $status) {
+         id
+         status
+         approvedAt
+         updatedAt
+      }
+   }
+`;
+
+export const DELETE_TESTIMONIAL = gql`
+   mutation DeleteTestimonial($id: ID!) {
+      deleteTestimonial(id: $id)
+   }
+`;
+
+// Admin — spam clean-up: deletes every pending submission. Returns the count.
+export const DELETE_PENDING_TESTIMONIALS = gql`
+   mutation DeletePendingTestimonials {
+      deletePendingTestimonials
+   }
+`;
+
+// Public — toggle / switch this visitor's reaction. Returns the full new state.
+export const REACT = gql`
+   mutation React($postId: ID!, $visitorId: String!, $type: ReactionType) {
+      react(postId: $postId, visitorId: $visitorId, type: $type) {
+         postId
+         counts {
+            type
+            count
+         }
+         total
+         myReaction
+      }
+   }
+`;
+
+// Public — post a comment (visible immediately). With an admin token the
+// comment is marked as the author's.
+export const ADD_COMMENT = gql`
+   mutation AddComment($input: CommentInput!) {
+      addComment(input: $input) {
+         id
+         postId
+         name
+         body
+         isAuthor
+         createdAt
+      }
+   }
+`;
+
+// Admin — delete any comment.
+export const DELETE_COMMENT = gql`
+   mutation DeleteComment($id: ID!) {
+      deleteComment(id: $id)
    }
 `;

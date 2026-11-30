@@ -29,11 +29,70 @@ model Post {
   sourceUrl  String?
   tags       String[] // Postgres native array — see note above
   published  Boolean  @default(false)
+  // When the post goes (or went) live. Null for drafts never published.
+  // published = true with a future publishedAt means "scheduled": visitors
+  // only see a post once publishedAt <= now (see src/lib/postVisibility.ts).
+  publishedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  // Most listing queries filter by published + sort by createdAt — index helps.
-  @@index([published, createdAt])
+  // Visitor engagement. Cascade: deleting a post removes its reactions and
+  // comments (see PostReaction / Comment below).
+  reactions  PostReaction[]
+  comments   Comment[]
+
+  // Public listing filters by published + publishedAt <= now and sorts by
+  // publishedAt, so this index serves both.
+  @@index([published, publishedAt])
+}
+
+// LinkedIn-style reactions on a blog post.
+enum ReactionType {
+  LIKE
+  LOVE
+  HAHA
+  INSIGHTFUL
+  CELEBRATE
+  WOW
+}
+
+// One reaction per anonymous visitor per post. visitorId is a random UUID the
+// browser generates and keeps in localStorage (no account, no cookie).
+// WHY a real FK here (the rest of the schema has none): reactions and comments
+// are meaningless without their post, and ON DELETE CASCADE keeps deletePost a
+// single statement with no orphan clean-up code.
+model PostReaction {
+  id        String       @id @default(uuid())
+  postId    String
+  post      Post         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  visitorId String
+  type      ReactionType
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  // Enforces "one reaction per visitor per post" at the DB level.
+  @@unique([postId, visitorId])
+  // Per-type counts are a groupBy on (postId, type).
+  @@index([postId, type])
+}
+
+// Public comments, visible immediately (no moderation queue; admin can delete).
+model Comment {
+  id        String   @id @default(uuid())
+  postId    String
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  name      String
+  // Optional and private: only exposed through the admin-only adminComments query.
+  email     String?
+  body      String   // plain text, rendered as text on the client (never HTML)
+  // True when posted with a valid admin JWT; shows an "Author" badge.
+  isAuthor  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Post page lists one post's comments oldest first.
+  @@index([postId, createdAt])
+  // Admin view lists recent comments across all posts.
+  @@index([createdAt])
 }
 
 model Admin {
@@ -53,4 +112,39 @@ model Image {
   data      Bytes    // the actual file bytes (Postgres bytea, TOAST-handled)
   size      Int      // byte count, denormalized so we don't load `data` to know size
   createdAt DateTime @default(now())
+}
+
+// Moderation state for visitor-submitted testimonials. Only APPROVED rows are
+// ever returned by the public query.
+enum TestimonialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// Testimonials submitted by visitors from the home page. The static
+// testimonials stay in frontend/lib/constants.ts; approved rows here are merged
+// into the same rail on the client.
+model Testimonial {
+  id           String            @id @default(uuid())
+  name         String
+  designation  String
+  country      String
+  // Private: only exposed through the admin-only `testimonials` query.
+  email        String
+  review       String
+  linkedinUrl  String?
+  // Id of the uploaded photo in the Image table, served by GET /images/:id.
+  // WHY an id (not a URL column): a client-supplied URL could point anywhere;
+  // an id can only reference bytes this API stored and validated itself.
+  // No FK, matching the rest of the schema (no relations anywhere).
+  photoImageId String?
+  status       TestimonialStatus @default(PENDING)
+  // Set when the owner approves; the public "date" shown on the card.
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  // Public query filters by status and sorts by approval/creation time.
+  @@index([status, createdAt])
 }

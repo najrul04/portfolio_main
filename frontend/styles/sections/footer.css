@@ -76,6 +76,13 @@ footer::before {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
+  /* useTilt rotates in 3D; the parent's perspective gives it depth. */
+  perspective: 600px;
+}
+
+/* GlassTilt wrapper: same rounded box as the link so the glare stays inside. */
+.footer_social {
+  border-radius: 0.65rem;
 }
 
 .footer_socials a {

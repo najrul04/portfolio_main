@@ -8,6 +8,7 @@ import { FaLinkedinIn } from 'react-icons/fa';
 import { FiArrowRight, FiCalendar } from 'react-icons/fi';
 import { GrMail } from 'react-icons/gr';
 import { useInView } from 'react-intersection-observer';
+import { GlassTilt } from '@/components/ui';
 
 const EMAIL = 'nazrul2517@gmail.com';
 
@@ -106,84 +107,88 @@ const Contact = () => {
          <h5>Get In Touch</h5>
          <h2>Contact Me</h2>
 
-         <div data-aos="zoom-out" className="container contact_card">
-            <div className="contact_side">
-               <span className="contact_availability">Open to remote roles</span>
-               <h3>Let&apos;s build your next LLM feature.</h3>
-               <p>
-                  Based in Bangladesh, working remotely with teams across Europe. Send a message or
-                  reach me directly.
-               </p>
-
-               <div className="contact_channels">
-                  {CHANNELS.map((c) => (
-                     <a
-                        key={c.label}
-                        href={c.href}
-                        className="contact_channel"
-                        {...(c.external ? { target: '_blank', rel: 'noreferrer' } : {})}
-                     >
-                        <span className="contact_channel_icon">{c.icon}</span>
-                        <span className="contact_channel_text">
-                           <small>{c.label}</small>
-                           <span>{c.value}</span>
-                        </span>
-                     </a>
-                  ))}
+         {/* AOS animates the outer stage and the tilt moves the inner card, so the
+             two transforms never fight. Gentle tilt: the card holds a form. */}
+         <div data-aos="zoom-out" className="contact_stage">
+            <GlassTilt className="container contact_card" maxTilt={3} scale={1.01}>
+               <div className="contact_side">
+                  <span className="contact_availability">Open to remote roles</span>
+                  <h3>Let&apos;s build your next LLM feature.</h3>
+                  <p>
+                     Based in Bangladesh, working remotely with teams across Europe. Send a message or
+                     reach me directly.
+                  </p>
+   
+                  <div className="contact_channels">
+                     {CHANNELS.map((c) => (
+                        <a
+                           key={c.label}
+                           href={c.href}
+                           className="contact_channel"
+                           {...(c.external ? { target: '_blank', rel: 'noreferrer' } : {})}
+                        >
+                           <span className="contact_channel_icon">{c.icon}</span>
+                           <span className="contact_channel_text">
+                              <small>{c.label}</small>
+                              <span>{c.value}</span>
+                           </span>
+                        </a>
+                     ))}
+                  </div>
                </div>
-            </div>
-
-            <form ref={form} onSubmit={sendEmail} className="contact_form">
-               <div className="contact_field">
-                  <label htmlFor="contact-name">Name</label>
-                  <input id="contact-name" type="text" name="name" placeholder="Jane Doe" required />
-               </div>
-               <div className="contact_field">
-                  <label htmlFor="contact-email">Work email</label>
+   
+               <form ref={form} onSubmit={sendEmail} className="contact_form">
+                  <div className="contact_field">
+                     <label htmlFor="contact-name">Name</label>
+                     <input id="contact-name" type="text" name="name" placeholder="Jane Doe" required />
+                  </div>
+                  <div className="contact_field">
+                     <label htmlFor="contact-email">Work email</label>
+                     <input
+                        id="contact-email"
+                        type="email"
+                        name="email"
+                        placeholder="jane@company.com"
+                        required
+                     />
+                  </div>
+                  {/* WHY: honeypot — hidden from humans, bots fill it and get silently dropped */}
                   <input
-                     id="contact-email"
-                     type="email"
-                     name="email"
-                     placeholder="jane@company.com"
-                     required
+                     type="text"
+                     name="company"
+                     tabIndex={-1}
+                     autoComplete="off"
+                     aria-hidden="true"
+                     className="contact_honeypot"
                   />
-               </div>
-               {/* WHY: honeypot — hidden from humans, bots fill it and get silently dropped */}
-               <input
-                  type="text"
-                  name="company"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="contact_honeypot"
-               />
-               <div className="contact_field">
-                  <label htmlFor="contact-message">Message</label>
-                  <textarea
-                     id="contact-message"
-                     name="message"
-                     rows={6}
-                     placeholder="The role, the team, and what you're building."
-                     required
-                  ></textarea>
-               </div>
-               <div>
-                  <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>
-                     {status === 'sending' ? 'Sending...' : 'Send message'} <FiArrowRight />
-                  </button>
-               </div>
-               {status === 'success' && (
-                  <p className="contact_status contact_status_success" role="status">
-                     Message sent. Thank you, I will get back to you soon.
-                  </p>
-               )}
-               {status === 'error' && (
-                  <p className="contact_status contact_status_error" role="status">
-                     Something went wrong and your message was not sent. Please email me directly
-                     at {EMAIL}.
-                  </p>
-               )}
-            </form>
+                  <div className="contact_field">
+                     <label htmlFor="contact-message">Message</label>
+                     <textarea
+                        id="contact-message"
+                        name="message"
+                        rows={6}
+                        placeholder="The role, the team, and what you're building."
+                        required
+                     ></textarea>
+                  </div>
+                  <div>
+                     <button type="submit" className="btn btn-primary" disabled={status === 'sending'}>
+                        {status === 'sending' ? 'Sending...' : 'Send message'} <FiArrowRight />
+                     </button>
+                  </div>
+                  {status === 'success' && (
+                     <p className="contact_status contact_status_success" role="status">
+                        Message sent. Thank you, I will get back to you soon.
+                     </p>
+                  )}
+                  {status === 'error' && (
+                     <p className="contact_status contact_status_error" role="status">
+                        Something went wrong and your message was not sent. Please email me directly
+                        at {EMAIL}.
+                     </p>
+                  )}
+               </form>
+            </GlassTilt>
          </div>
       </section>
    );
