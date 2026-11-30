@@ -111,12 +111,21 @@
   perspective: 1200px;
 }
 
+/* Positioning box for the track: pulled back over the column padding so the
+   track's left/top math stays the same as before. */
+.about_chapters_list {
+  position: relative;
+  margin-left: calc(-1 * var(--about-pad));
+  padding-left: var(--about-pad);
+}
+
 .about_chapters_track {
   position: absolute;
   left: var(--about-line);
   transform: translateX(-50%);
   top: var(--space-2);
-  bottom: var(--space-2);
+  /* the last card's margin-bottom (2.2rem): the line ends at the last card */
+  bottom: 2.2rem;
   width: 2px;
   background: var(--color-border);
 }

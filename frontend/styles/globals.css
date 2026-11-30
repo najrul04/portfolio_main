@@ -130,7 +130,10 @@
    .container {
       width: var(--container-width-lg);
       max-width: var(--container-max);
-      margin: 0 auto;
+      /* WHY inline only: Experience is a <section class="container">, and
+         "margin: 0 auto" wiped the global section margin-top, so its heading
+         sat right under the About button. */
+      margin-inline: auto;
    }
 
    .text-light {
