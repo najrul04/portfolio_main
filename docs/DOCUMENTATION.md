@@ -344,6 +344,11 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-02** — **Back-to-top button: purple heartbeat.** The bottom-left arrow was black and hard to spot on
+  the dark page. It is now a purple glass pill (accent border, tint and glow) with two purple rings that swell out
+  and fade, lub-dub, every 1.8s (`styles/sections/nav.css`, `::before`/`::after`). The pulse stops on hover and
+  for reduced-motion users.
+
 - **2026-12-01** — **Portfolio game renamed NazTank → Ground & Sky, now under Mohona Labs.** The game has a tank
   and a jet, so the old name no longer fit; it matches the new LinkedIn entry. Project card (id 11) gets the new
   title, "drive a tank or fly a jet" copy and the Mohona Labs badge; the Mohona Labs Experience entry and
