@@ -391,6 +391,14 @@ Newest first. One line per change set: date — what & why.
 - **2026-11-30** — **Testimonial "+" button and form switched off** (commented out in
   `Testimonials.tsx`, lines marked `SUBMIT FORM`). Count label, approved entries, backend and the
   admin tab stay; uncomment those lines to turn submissions back on.
+- **2026-12-01** — **Link-preview image (Open Graph).** Links to najrul.com shared in Slack,
+  LinkedIn and WhatsApp showed an empty image box because the root layout set no `og:image`.
+  New `public/og-image.jpg` (1200x630: name, role, stack chips, photo, purple glow).
+  `app/layout.tsx` now sets `metadataBase` plus full `openGraph` and `twitter`
+  (`summary_large_image`) metadata. `SITE_URL` and `DEFAULT_OG_IMAGE` live in `lib/constants.ts`.
+  `blog/[slug]/layout.tsx` imports them and falls back to the default image when a post has no
+  cover, because Next.js replaces the parent's `openGraph` instead of merging it. Chat apps cache
+  previews: after deploy, re-scrape with LinkedIn Post Inspector.
 
 - **2026-11-29** — **One section width + Portfolio invite card.** New `--container-max: 1120px`
   token; `.container`, `.about_story`, `.portfolio_container`, `.testimonials_layout`,

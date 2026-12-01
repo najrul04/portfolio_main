@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/constants';
 
 // Server-side metadata for each post: without this, a blog link shared on
 // LinkedIn/X/WhatsApp shows as a bare URL. The page itself is a client
@@ -6,7 +7,6 @@ import type { Metadata } from 'next';
 // GraphQL endpoint — no Apollo on the server.
 
 const GRAPHQL_URL = process.env.NEXT_PUBLIC_GRAPHQL_URL ?? 'http://localhost:4000/graphql';
-const SITE_URL = 'https://najrul.com';
 
 interface OgPost {
    title: string;
@@ -66,13 +66,14 @@ export async function generateMetadata({
          title,
          description,
          siteName: 'MD Najrul Islam Sumon | Portfolio',
-         ...(image ? { images: [{ url: image }] } : {}),
+         // Posts without a cover use the site-wide preview image.
+         images: [image ? { url: image } : DEFAULT_OG_IMAGE],
       },
       twitter: {
-         card: image ? 'summary_large_image' : 'summary',
+         card: 'summary_large_image',
          title,
          description,
-         ...(image ? { images: [image] } : {}),
+         images: [image ?? DEFAULT_OG_IMAGE.url],
       },
    };
 }
