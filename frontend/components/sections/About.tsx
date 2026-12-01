@@ -35,7 +35,7 @@ interface Chapter {
 
 // The About story, oldest first. Facts match the Experience data in
 // lib/constants.ts (Vector Design US 2022; Invent, NeoTec, Pinesoft, XIIA,
-// Monudesk 2023-2025; Mohona Labs 2026).
+// Monudesk 2025-2026; Mohona Labs 2026).
 const CHAPTERS: Chapter[] = [
    {
       years: '2022',
