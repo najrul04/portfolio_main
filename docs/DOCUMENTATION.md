@@ -344,6 +344,14 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-01** — **Rodin Group role, matching LinkedIn.** The Monudesk role is now "Rodin Group",
+  June 2025 - December 2026, with the 11 LinkedIn lines word for word (MonuBrain AI, German launch,
+  Customer Portal, B2B network, drawing builder, integrations, security audit, admin tools, 40%
+  redesign, Claude Code workflow). Changed in `lib/constants.ts` (homepage Experience, plain text),
+  `lib/resume.ts` (/resume, with `**` highlights, new stack) and `companyName` on the MonuDesk and
+  RememberTag cards. `lib/skillExperience.ts` matches by company name, so its 'Monudesk' entries were
+  renamed too. The logo stays `monudesk.png`, and the resume PDF in `public/` is not regenerated yet.
+
 - **2026-11-30** — **Latest Writing strip on the home page** (branch `57-latest-writing`, eyebrow "From my blog", "View all posts" button under the cards): new
   `components/sections/LatestWriting.tsx` + `styles/sections/latest-writing.css`, placed right
   after About. Shows the 3 newest live posts (public `posts` query, so drafts/scheduled never
