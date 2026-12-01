@@ -344,7 +344,7 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
-- **2026-12-01** — **Rodin Group role, matching LinkedIn.** The Monudesk role is now "Rodin Group",
+- **2026-12-01** — **Monudesk role, matching LinkedIn.** The Monudesk role (company name unchanged, as on LinkedIn) is now
   June 2025 - December 2026, with the 11 LinkedIn lines word for word (MonuBrain AI, German launch,
   Customer Portal, B2B network, drawing builder, integrations, security audit, admin tools, 40%
   redesign, Claude Code workflow). Changed in `lib/constants.ts` (homepage Experience, plain text),

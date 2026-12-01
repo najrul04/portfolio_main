@@ -94,7 +94,7 @@ export const resume = {
       },
       {
          title: 'Full Stack Developer',
-         company: 'Rodin Group',
+         company: 'Monudesk',
          logo: '/assets/company/monudesk.png',
          location: 'Germany',
          dates: 'June 2025 - December 2026',

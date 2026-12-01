@@ -124,7 +124,7 @@ const experiences: Experience[] = [
    },
    {
       title: "Full Stack Developer",
-      company_name: "Rodin Group",
+      company_name: "Monudesk",
       company_location: "Germany",
       flag: "/assets/flags/de.png",
       icon: "/assets/company/monudesk.png",
@@ -666,7 +666,7 @@ const portfolio: PortfolioItem[] = [
          "A business platform for monument companies. Track every order on one board from quote to production, message customers from a built-in inbox, and manage inventory, balances and tax reports in one place.",
       demo: "https://monudesk.com",
       tag: "#NextJS #NodeJS #ExpressJS #GraphQL #PostgreSQL",
-      companyName: "Rodin Group",
+      companyName: "Monudesk",
       companyLogo: "/assets/company/monudesk.png",
    },
    {
@@ -735,7 +735,7 @@ const portfolio: PortfolioItem[] = [
          "A smart QR tag for headstones. Families attach it, visitors scan it with their phone, and a memorial page opens with the person's story, photos and timeline.",
       demo: "https://remembertag.com",
       tag: "#QRCode #WebApp #Startup",
-      companyName: "Rodin Group",
+      companyName: "Monudesk",
       companyLogo: "/assets/company/monudesk.png",
    },
    {
