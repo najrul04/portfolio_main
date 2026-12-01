@@ -209,3 +209,165 @@
    border-top: 1px solid rgba(255, 255, 255, 0.1);
    margin: 2rem 0;
 }
+
+/* ---------------------------------------------------------------- PDF carousel
+   An uploaded PDF (![Title](url#pdf)) shown one page at a time, like a
+   LinkedIn document post. Component: components/blog/PdfCarousel.tsx. */
+.pdf_carousel {
+   margin: 1.6rem auto;
+   max-width: 640px;
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-lg);
+   background: var(--color-bg-card);
+   overflow: hidden;
+}
+
+.pdf_carousel_head {
+   display: flex;
+   justify-content: space-between;
+   align-items: baseline;
+   gap: 1rem;
+   padding: 0.7rem 1rem;
+   border-bottom: 1px solid var(--color-border);
+   font-size: 0.9rem;
+}
+
+.pdf_carousel_title {
+   font-weight: 600;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   white-space: nowrap;
+}
+
+.pdf_carousel_pages {
+   flex: 0 0 auto;
+   font-size: 0.8rem;
+   opacity: 0.6;
+}
+
+.pdf_carousel_stage {
+   position: relative;
+   width: 100%;
+   background: #fff;
+   touch-action: pan-y; /* vertical scroll stays native; horizontal swipes page */
+   outline: none;
+}
+
+.pdf_carousel_stage:focus-visible {
+   box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.pdf_carousel_canvas {
+   display: block;
+   width: 100%;
+   height: 100%;
+}
+
+.pdf_carousel_loading {
+   position: absolute;
+   inset: 0;
+   margin: auto;
+   width: 2.2rem;
+   height: 2.2rem;
+   border: 3px solid rgba(var(--color-accent-rgb), 0.25);
+   border-top-color: var(--color-accent);
+   border-radius: 50%;
+   animation: pdf_spin 0.9s linear infinite;
+}
+
+@keyframes pdf_spin {
+   to {
+      transform: rotate(360deg);
+   }
+}
+
+.pdf_carousel_error {
+   position: absolute;
+   inset: 0;
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+   gap: 0.6rem;
+   background: var(--color-bg-card);
+   text-align: center;
+   padding: 1rem;
+}
+
+.pdf_carousel_error a {
+   display: inline-flex;
+   align-items: center;
+   gap: 0.4rem;
+   color: var(--color-accent);
+}
+
+.pdf_carousel_arrow {
+   position: absolute;
+   top: 50%;
+   transform: translateY(-50%);
+   display: grid;
+   place-items: center;
+   width: 2.6rem;
+   height: 2.6rem;
+   border-radius: 50%;
+   border: none;
+   background: rgba(0, 0, 0, 0.65);
+   color: #fff;
+   font-size: 1.4rem;
+   cursor: pointer;
+   transition: opacity 0.2s ease, background 0.2s ease;
+}
+
+.pdf_carousel_arrow:hover:not(:disabled) {
+   background: rgba(0, 0, 0, 0.85);
+}
+
+/* Doubled class: the editor's ".post_editor button:disabled" would
+   otherwise show the hidden arrow at half opacity in the preview. */
+.pdf_carousel .pdf_carousel_arrow:disabled {
+   opacity: 0;
+   visibility: hidden;
+   pointer-events: none;
+}
+
+.pdf_carousel_arrow.is-prev {
+   left: 0.6rem;
+}
+
+.pdf_carousel_arrow.is-next {
+   right: 0.6rem;
+}
+
+.pdf_carousel_counter {
+   position: absolute;
+   top: 0.6rem;
+   right: 0.6rem;
+   padding: 0.2rem 0.6rem;
+   border-radius: 999px;
+   background: rgba(0, 0, 0, 0.65);
+   color: #fff;
+   font-size: 0.78rem;
+   font-variant-numeric: tabular-nums;
+}
+
+.pdf_carousel_progress {
+   height: 3px;
+   background: var(--color-border);
+}
+
+.pdf_carousel_progress span {
+   display: block;
+   height: 100%;
+   background: var(--color-accent);
+   transition: width 0.25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+   .pdf_carousel_loading {
+      animation-duration: 3s;
+   }
+
+   .pdf_carousel_progress span {
+      transition: none;
+   }
+}

@@ -344,6 +344,17 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-01** — **PDF documents as slides + admin thumbnails.** The editor toolbar has a PDF
+  button: the file uploads through `POST /images` (now accepts `application/pdf`, 15MB cap;
+  images stay at 5MB) and is inserted as `![Title](url#pdf)` on its own paragraph.
+  `PostPreview` renders `#pdf` images with `components/blog/PdfCarousel.tsx`, a LinkedIn-style
+  one-page-at-a-time viewer (arrows, page counter, progress bar, swipe, arrow keys) built on
+  `pdfjs-dist` 4.10.38 (legacy build, loaded only when the carousel scrolls into view). Its
+  worker is copied to `public/pdf.worker.min.mjs` by `scripts/copy-pdf-worker.mjs`
+  (predev/prebuild, gitignored) because Next 14's minifier can't bundle it. The backend's
+  `thumbnailUrl` skips `#pdf` links. The admin posts list shows each post's `thumbnailUrl`
+  beside the title.
+
 - **2026-12-01** — **Monudesk role, matching LinkedIn.** The Monudesk role (company name unchanged, as on LinkedIn) is now
   June 2025 - December 2026, with the 11 LinkedIn lines word for word (MonuBrain AI, German launch,
   Customer Portal, B2B network, drawing builder, integrations, security audit, admin tools, 40%

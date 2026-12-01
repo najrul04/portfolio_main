@@ -40,3 +40,6 @@ NAZ_CLAUDE.md
 
 # Prisma — keep schema and migrations, ignore generated client (regenerated on install)
 # (we DO commit prisma/migrations so other devs can replay them)
+
+# pdf.js worker, copied from node_modules by frontend/scripts/copy-pdf-worker.mjs
+frontend/public/pdf.worker.min.mjs
