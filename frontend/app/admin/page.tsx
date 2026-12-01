@@ -29,6 +29,7 @@ import PostForm, {
 import TestimonialsPanel from '@/components/admin/TestimonialsPanel';
 import CommentsPanel from '@/components/admin/CommentsPanel';
 import LinkedInImportPanel from '@/components/admin/LinkedInImportPanel';
+import CoverImage from '@/components/blog/CoverImage';
 
 interface AdminPost {
    id: string;
@@ -36,6 +37,7 @@ interface AdminPost {
    title: string;
    slug: string;
    excerpt: string | null;
+   thumbnailUrl: string | null;
    tags: string[] | null;
    published: boolean;
    publishedAt: string | null;
@@ -583,14 +585,25 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                                stable under filtering and across deletions. */}
                            <td className="admin_col_num text-light">{post.number}</td>
                            <td>
-                              <button
-                                 type="button"
-                                 className="admin_post_title admin_post_open"
-                                 title="Preview"
-                              >
-                                 {post.title}
-                              </button>
-                              <div className="admin_post_slug text-light">/{post.slug}</div>
+                              <div className="admin_post_cell">
+                                 {/* Same image the blog card uses; an empty frame
+                                     keeps titles aligned for posts without one. */}
+                                 <span className="admin_post_thumb">
+                                    {post.thumbnailUrl && (
+                                       <CoverImage src={post.thumbnailUrl} />
+                                    )}
+                                 </span>
+                                 <div>
+                                    <button
+                                       type="button"
+                                       className="admin_post_title admin_post_open"
+                                       title="Preview"
+                                    >
+                                       {post.title}
+                                    </button>
+                                    <div className="admin_post_slug text-light">/{post.slug}</div>
+                                 </div>
+                              </div>
                            </td>
                            <td className="admin_col_date">
                               {statusTab === 'scheduled' ? (
