@@ -344,6 +344,11 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-01** — **Portfolio game renamed NazTank → Ground & Sky, now under Mohona Labs.** The game has a tank
+  and a jet, so the old name no longer fit; it matches the new LinkedIn entry. Project card (id 11) gets the new
+  title, "drive a tank or fly a jet" copy and the Mohona Labs badge; the Mohona Labs Experience entry and
+  `lib/resume.ts` get a Ground & Sky bullet (resume stack adds Three.js); hero `GamePreview` caption and
+  aria-label use the new name. Screenshot file `naztank-1.jpg` kept as is.
 - **2026-12-01** — **Monudesk role, matching LinkedIn.** The Monudesk role (company name unchanged, as on LinkedIn) is now
   June 2025 - December 2026, with the 11 LinkedIn lines word for word (MonuBrain AI, German launch,
   Customer Portal, B2B network, drawing builder, integrations, security audit, admin tools, 40%
@@ -391,6 +396,14 @@ Newest first. One line per change set: date — what & why.
 - **2026-11-30** — **Testimonial "+" button and form switched off** (commented out in
   `Testimonials.tsx`, lines marked `SUBMIT FORM`). Count label, approved entries, backend and the
   admin tab stay; uncomment those lines to turn submissions back on.
+- **2026-12-01** — **Link-preview image (Open Graph).** Links to najrul.com shared in Slack,
+  LinkedIn and WhatsApp showed an empty image box because the root layout set no `og:image`.
+  New `public/og-image.jpg` (1200x630: name, role, stack chips, photo, purple glow).
+  `app/layout.tsx` now sets `metadataBase` plus full `openGraph` and `twitter`
+  (`summary_large_image`) metadata. `SITE_URL` and `DEFAULT_OG_IMAGE` live in `lib/constants.ts`.
+  `blog/[slug]/layout.tsx` imports them and falls back to the default image when a post has no
+  cover, because Next.js replaces the parent's `openGraph` instead of merging it. Chat apps cache
+  previews: after deploy, re-scrape with LinkedIn Post Inspector.
 
 - **2026-11-29** — **One section width + Portfolio invite card.** New `--container-max: 1120px`
   token; `.container`, `.about_story`, `.portfolio_container`, `.testimonials_layout`,

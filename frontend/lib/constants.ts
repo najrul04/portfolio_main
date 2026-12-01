@@ -118,7 +118,8 @@ const experiences: Experience[] = [
          "Started Mohona Labs as my own independent studio for designing, building and shipping small, privacy-minded software products.",
          "Building PauseRight, a break timer for your back, your eyes and your focus, shipping on web, Android and Windows from one TypeScript monorepo (Next.js, NestJS GraphQL, Postgres, Expo, Tauri).",
          "Built Netpulse, a Windows 11 taskbar system monitor in C#, WPF and .NET 10, from first idea to installer.",
-         "Set up release pipelines for both products: staging and production channels, installers, and GitHub Actions builds.",
+         "Built Ground & Sky, my portfolio as a 3D browser game where you drive a tank or fly a jet, in Three.js and Cannon.js.",
+         "Set up release pipelines for PauseRight and Netpulse: staging and production channels, installers, and GitHub Actions builds.",
          "Own every part of each product: design, development, testing, release and the studio website.",
       ],
    },
@@ -653,6 +654,19 @@ const testimonialData: Testimonial[] = [
 // banner links to the same URL as the project card (one place to change it).
 export const GAME_PORTFOLIO_URL = "https://play.najrul.com/";
 
+// Production origin, used as Next.js metadataBase and for absolute OG URLs.
+export const SITE_URL = "https://najrul.com";
+
+// Link-preview image for Slack, LinkedIn, WhatsApp, etc. (1200x630, in
+// public/). Pages that set their own openGraph fall back to it, because
+// Next.js replaces the parent's whole openGraph object instead of merging.
+export const DEFAULT_OG_IMAGE = {
+   url: "/og-image.jpg",
+   width: 1200,
+   height: 630,
+   alt: "MD Najrul Islam Sumon, Full Stack Developer",
+};
+
 const portfolio: PortfolioItem[] = [
    {
       id: 9,
@@ -672,11 +686,13 @@ const portfolio: PortfolioItem[] = [
    {
       id: 11,
       images: ["/assets/projects/naztank-1.jpg"],
-      title: "NazTank: Portfolio Game",
+      title: "Ground & Sky: Portfolio Game",
       description:
-         "My portfolio as a 3D game. Drive a tank around a small world, shoot the wall to begin, and explore projects, experience and contact as places on the map. Built for fun, playable right in the browser.",
+         "My portfolio as a 3D game, built under Mohona Labs. Drive a tank or fly a jet around a small world, shoot the wall to begin, and explore projects, experience and contact as places on the map. Built for fun, playable right in the browser.",
       demo: GAME_PORTFOLIO_URL,
       tag: "#ThreeJS #CannonJS #Vite #GameDev",
+      companyName: "Mohona Labs",
+      companyLogo: "/assets/company/mohonalabs.webp",
    },
    {
       id: 13,
