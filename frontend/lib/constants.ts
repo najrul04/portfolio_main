@@ -647,6 +647,19 @@ const testimonialData: Testimonial[] = [
 // banner links to the same URL as the project card (one place to change it).
 export const GAME_PORTFOLIO_URL = "https://play.najrul.com/";
 
+// Production origin, used as Next.js metadataBase and for absolute OG URLs.
+export const SITE_URL = "https://najrul.com";
+
+// Link-preview image for Slack, LinkedIn, WhatsApp, etc. (1200x630, in
+// public/). Pages that set their own openGraph fall back to it, because
+// Next.js replaces the parent's whole openGraph object instead of merging.
+export const DEFAULT_OG_IMAGE = {
+   url: "/og-image.jpg",
+   width: 1200,
+   height: 630,
+   alt: "MD Najrul Islam Sumon, Full Stack Developer",
+};
+
 const portfolio: PortfolioItem[] = [
    {
       id: 9,

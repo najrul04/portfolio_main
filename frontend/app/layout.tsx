@@ -5,11 +5,32 @@ import { Providers } from './providers';
 import Nav from '@/components/layout/Nav';
 import PreLoader from '@/components/layout/PreLoader';
 import BackToTop from '@/components/layout/BackToTop';
+import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/constants';
+
+const SITE_TITLE = 'MD Najrul Islam Sumon | Portfolio';
+const SITE_DESCRIPTION = 'Full-stack developer portfolio and blog';
 
 // Site-wide metadata. Page-specific metadata overrides at the page level.
+// metadataBase turns relative image URLs (the OG image) into the absolute
+// ones that link-preview crawlers need.
 export const metadata: Metadata = {
-   title: 'MD Najrul Islam Sumon | Portfolio',
-   description: 'Full-stack developer portfolio and blog',
+   metadataBase: new URL(SITE_URL),
+   title: SITE_TITLE,
+   description: SITE_DESCRIPTION,
+   openGraph: {
+      type: 'website',
+      url: '/',
+      siteName: SITE_TITLE,
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      images: [DEFAULT_OG_IMAGE],
+   },
+   twitter: {
+      card: 'summary_large_image',
+      title: SITE_TITLE,
+      description: SITE_DESCRIPTION,
+      images: [DEFAULT_OG_IMAGE.url],
+   },
 };
 
 // Root layout wraps every page in the client Providers (Apollo + Auth) and the
