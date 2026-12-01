@@ -344,6 +344,11 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-01** — **Portfolio game renamed NazTank → Ground & Sky, now under Mohona Labs.** The game has a tank
+  and a jet, so the old name no longer fit; it matches the new LinkedIn entry. Project card (id 11) gets the new
+  title, "drive a tank or fly a jet" copy and the Mohona Labs badge; the Mohona Labs Experience entry and
+  `lib/resume.ts` get a Ground & Sky bullet (resume stack adds Three.js); hero `GamePreview` caption and
+  aria-label use the new name. Screenshot file `naztank-1.jpg` kept as is.
 - **2026-12-01** — **Monudesk role, matching LinkedIn.** The Monudesk role (company name unchanged, as on LinkedIn) is now
   June 2025 - December 2026, with the 11 LinkedIn lines word for word (MonuBrain AI, German launch,
   Customer Portal, B2B network, drawing builder, integrations, security audit, admin tools, 40%
