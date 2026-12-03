@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { FaFacebook, FaLinkedin, FaWhatsapp } from 'react-icons/fa';
 import { FaXTwitter } from 'react-icons/fa6';
 import { AiOutlineCheck, AiOutlineLink, AiOutlineShareAlt } from 'react-icons/ai';
@@ -28,7 +28,7 @@ const intentUrl = (target: Target, url: string, title: string): string => {
    }
 };
 
-const TARGETS: { target: Target; label: string; icon: JSX.Element }[] = [
+const TARGETS: { target: Target; label: string; icon: ReactElement }[] = [
    { target: 'linkedin', label: 'Share on LinkedIn', icon: <FaLinkedin /> },
    { target: 'x', label: 'Share on X', icon: <FaXTwitter /> },
    { target: 'whatsapp', label: 'Share on WhatsApp', icon: <FaWhatsapp /> },

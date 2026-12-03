@@ -1,4 +1,4 @@
-import type { Variants } from 'framer-motion';
+import type { AnimationGeneratorType, Variants } from 'framer-motion';
 
 // Framer Motion animation variants, ported verbatim from the old portfolio.
 // Pure factory functions — no browser APIs, safe to import anywhere.
@@ -23,7 +23,9 @@ export const textVariant = (delay: number): Variants => ({
 
 export const fadeIn = (
    direction: Direction,
-   type: string,
+   // WHY: framer-motion 12+ types the transition generator as a union
+   // ('spring' | 'tween' | ...) instead of a bare string.
+   type: AnimationGeneratorType,
    delay: number,
    duration: number,
 ): Variants => ({
@@ -64,7 +66,9 @@ export const zoomIn = (delay: number, duration: number): Variants => ({
 
 export const slideIn = (
    direction: Direction,
-   type: string,
+   // WHY: framer-motion 12+ types the transition generator as a union
+   // ('spring' | 'tween' | ...) instead of a bare string.
+   type: AnimationGeneratorType,
    delay: number,
    duration: number,
 ): Variants => ({

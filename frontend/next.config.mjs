@@ -9,12 +9,11 @@ const nextConfig = {
          { source: '/assets/Resume.pdf', destination: '/MD-Najrul-Islam-Sumon-Resume.pdf', permanent: true },
       ];
    },
-   images: {
-      // Allow remote cover images. Tighten this list once you know which CDNs you'll use.
-      remotePatterns: [
-         { protocol: 'https', hostname: '**' },
-      ],
-   },
+   // WHY no `images.remotePatterns`: nothing uses next/image (covers render as
+   // plain <img>). The old `hostname: '**'` pattern turned /_next/image into a
+   // public proxy for any image on the internet, which is the attack surface of
+   // the Image Optimizer RCE/DoS advisories. Add specific hosts back only if
+   // next/image is ever adopted.
 };
 
 export default nextConfig;
