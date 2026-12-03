@@ -6,10 +6,9 @@ import React, { useEffect, useState } from 'react';
 import { AiOutlineLeft, AiOutlineRight } from 'react-icons/ai';
 import { FiPlus } from 'react-icons/fi';
 import { Swiper, SwiperSlide } from 'swiper/react';
-// WHY from 'swiper' (not 'swiper/modules'): swiper@9 only exports '.' and
-// './react' — the '/modules' subpath doesn't exist until v11. Modules are
+// Since swiper@10 the modules live under 'swiper/modules'. They're
 // registered via the <Swiper modules={[...]}> prop below.
-import { EffectCoverflow, Pagination } from 'swiper';
+import { EffectCoverflow, Pagination } from 'swiper/modules';
 import type { Swiper as SwiperInstance } from 'swiper';
 import 'swiper/css';
 import 'swiper/css/effect-coverflow';
@@ -103,6 +102,13 @@ const Portfolio = () => {
       return () => window.removeEventListener('resize', handleResize);
    }, []);
 
+   // Opening a project also brings its card to the center, so after closing
+   // the modal it sits in the middle with its neighbours on either side.
+   const openProject = (item: PortfolioItem) => {
+      setOpenItem(item);
+      swiper?.slideTo(portfolio.indexOf(item) + LEAD_SLIDES);
+   };
+
    useEffect(() => {
       AOS.init({
          duration: 1500,
@@ -164,7 +170,7 @@ const Portfolio = () => {
                      }}
                      key={item.id}
                   >
-                     <PortfolioCard item={item} onOpen={() => setOpenItem(item)} />
+                     <PortfolioCard item={item} onOpen={() => openProject(item)} />
                   </SwiperSlide>
                );
             })}
@@ -200,16 +206,12 @@ const Portfolio = () => {
                const count = portfolio.length;
                const prev = portfolio[(i - 1 + count) % count];
                const next = portfolio[(i + 1) % count];
-               const go = (target: PortfolioItem) => {
-                  setOpenItem(target);
-                  swiper?.slideTo(portfolio.indexOf(target) + LEAD_SLIDES);
-               };
                return (
                   <PortfolioModal
                      item={openItem}
                      onClose={() => setOpenItem(null)}
-                     onPrev={count > 1 ? () => go(prev) : undefined}
-                     onNext={count > 1 ? () => go(next) : undefined}
+                     onPrev={count > 1 ? () => openProject(prev) : undefined}
+                     onNext={count > 1 ? () => openProject(next) : undefined}
                      prevTitle={prev.title}
                      nextTitle={next.title}
                   />

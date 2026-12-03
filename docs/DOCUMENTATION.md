@@ -344,6 +344,15 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-03** — **Image loading states + centered portfolio card.** `CoverImage` (shimmer +
+  spinner until the image loads) now also wraps the post page cover, inline markdown images in
+  `PostPreview` and the homepage `LatestWriting` thumbnails; text renders without waiting. Its
+  wrapper is now a block `<span>` (valid inside a markdown `<p>`) and it takes `imgClassName`.
+  In `Portfolio.tsx`, opening a project (`openProject`) also slides its card to the center, so
+  after closing the modal it sits in the middle with its neighbours on each side.
+  Dependencies: Apollo Server 4 → 5 (Express middleware now from `@as-integrations/express4`)
+  and Swiper 9 → 14 (modules import from `swiper/modules`).
+
 - **2026-12-02** — **Back-to-top button: purple heartbeat.** The bottom-left arrow was black and hard to spot on
   the dark page. It is now a purple glass pill (accent border, tint and glow) with two purple rings that swell out
   and fade, lub-dub, every 1.8s (`styles/sections/nav.css`, `::before`/`::after`). The pulse stops on hover and
@@ -354,6 +363,18 @@ Newest first. One line per change set: date — what & why.
   title, "drive a tank or fly a jet" copy and the Mohona Labs badge; the Mohona Labs Experience entry and
   `lib/resume.ts` get a Ground & Sky bullet (resume stack adds Three.js); hero `GamePreview` caption and
   aria-label use the new name. Screenshot file `naztank-1.jpg` kept as is.
+
+- **2026-12-01** — **PDF documents as slides + admin thumbnails.** The editor toolbar has a PDF
+  button: the file uploads through `POST /images` (now accepts `application/pdf`, 15MB cap;
+  images stay at 5MB) and is inserted as `![Title](url#pdf)` on its own paragraph.
+  `PostPreview` renders `#pdf` images with `components/blog/PdfCarousel.tsx`, a LinkedIn-style
+  one-page-at-a-time viewer (arrows, page counter, progress bar, swipe, arrow keys) built on
+  `pdfjs-dist` 4.10.38 (legacy build, loaded only when the carousel scrolls into view). Its
+  worker is copied to `public/pdf.worker.min.mjs` by `scripts/copy-pdf-worker.mjs`
+  (predev/prebuild, gitignored) because Next 14's minifier can't bundle it. The backend's
+  `thumbnailUrl` skips `#pdf` links. The admin posts list shows each post's `thumbnailUrl`
+  beside the title.
+
 - **2026-12-01** — **Monudesk role, matching LinkedIn.** The Monudesk role (company name unchanged, as on LinkedIn) is now
   June 2025 - December 2026, with the 11 LinkedIn lines word for word (MonuBrain AI, German launch,
   Customer Portal, B2B network, drawing builder, integrations, security audit, admin tools, 40%

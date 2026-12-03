@@ -80,6 +80,8 @@ export const ALL_POSTS = gql`
          title
          slug
          excerpt
+         # Cover, or the first image in the body: shown as the row thumbnail.
+         thumbnailUrl
          tags
          published
          # scheduled = published with a future publishedAt (server-computed so

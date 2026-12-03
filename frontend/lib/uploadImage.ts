@@ -5,6 +5,8 @@
 // Server-side cap. Must match MAX_UPLOAD_BYTES in backend/src/routes/images.ts.
 // At 5MB we can still use photos straight from a phone without resizing.
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+// PDFs (slide decks) get a bigger cap. Must match MAX_PDF_BYTES in the backend.
+export const MAX_PDF_BYTES = 15 * 1024 * 1024;
 
 // REST base URL for image upload/serve. Separate from NEXT_PUBLIC_GRAPHQL_URL because
 // they're different protocols on the same host (GraphQL on /graphql, REST on /images).
@@ -24,6 +26,20 @@ export const validateImageFile = (file: File): string | null => {
       return (
          `Image is too large (${toMb(file.size)}MB). ` +
          `Max ${MAX_UPLOAD_BYTES / 1024 / 1024}MB. Compress it first or use an image link instead.`
+      );
+   }
+   return null;
+};
+
+// Same pre-check for PDF documents (embedded in posts as a slide carousel).
+export const validatePdfFile = (file: File): string | null => {
+   if (file.type !== 'application/pdf') {
+      return 'That file is not a PDF.';
+   }
+   if (file.size > MAX_PDF_BYTES) {
+      return (
+         `PDF is too large (${toMb(file.size)}MB). ` +
+         `Max ${MAX_PDF_BYTES / 1024 / 1024}MB. Export it with smaller images first.`
       );
    }
    return null;
