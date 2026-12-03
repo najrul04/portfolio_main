@@ -49,7 +49,7 @@ interface MarkdownEditorProps {
    // Accessible name for the body textarea (it has no visible label in writing mode).
    textareaLabel?: string;
    // Lets the parent focus the body (e.g. Enter in the subtitle jumps to it).
-   textareaRef?: RefObject<HTMLTextAreaElement>;
+   textareaRef?: RefObject<HTMLTextAreaElement | null>;
 }
 
 // Wraps the user's selection (or the cursor position) with `before` and `after`.

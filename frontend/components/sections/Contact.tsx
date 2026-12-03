@@ -113,7 +113,7 @@ const Contact = () => {
             <GlassTilt className="container contact_card" maxTilt={3} scale={1.01}>
                <div className="contact_side">
                   <span className="contact_availability">Open to remote roles</span>
-                  <h3>Let&apos;s build your next LLM feature.</h3>
+                  <h3>Got an idea? Let&apos;s talk.</h3>
                   <p>
                      Based in Bangladesh, working remotely with teams across Europe. Send a message or
                      reach me directly.
