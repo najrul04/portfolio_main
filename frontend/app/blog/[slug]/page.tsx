@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { AiOutlineArrowLeft } from 'react-icons/ai';
 import { POST_BY_SLUG } from '@/lib/graphql/queries';
 import SourceBadge from '@/components/blog/SourceBadge';
+import CoverImage from '@/components/blog/CoverImage';
 import PostFooter from '@/components/blog/PostFooter';
 
 // Lazy-load the markdown renderer — ~55kb of markdown libs only ship when a
@@ -98,11 +99,10 @@ const BlogPost = () => {
                      )}
                   </div>
                   {post.coverImage && (
-                     <img
+                     <CoverImage
                         src={post.coverImage}
-                        alt=""
-                        className="blog_view_cover"
-                        loading="lazy"
+                        className="blog_view_cover_wrap"
+                        imgClassName="blog_view_cover"
                      />
                   )}
                   <Suspense fallback={<p className="text-light">Loading…</p>}>

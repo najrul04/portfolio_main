@@ -344,6 +344,13 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-03** — **Image loading states + centered portfolio card.** `CoverImage` (shimmer +
+  spinner until the image loads) now also wraps the post page cover, inline markdown images in
+  `PostPreview` and the homepage `LatestWriting` thumbnails; text renders without waiting. Its
+  wrapper is now a block `<span>` (valid inside a markdown `<p>`) and it takes `imgClassName`.
+  In `Portfolio.tsx`, opening a project (`openProject`) also slides its card to the center, so
+  after closing the modal it sits in the middle with its neighbours on each side.
+
 - **2026-12-01** — **PDF documents as slides + admin thumbnails.** The editor toolbar has a PDF
   button: the file uploads through `POST /images` (now accepts `application/pdf`, 15MB cap;
   images stay at 5MB) and is inserted as `![Title](url#pdf)` on its own paragraph.

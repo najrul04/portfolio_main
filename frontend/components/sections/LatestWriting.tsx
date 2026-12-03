@@ -5,6 +5,7 @@ import { AiOutlineArrowRight, AiOutlineComment, AiOutlineLike } from 'react-icon
 import { GlassTilt } from '@/components/ui';
 import { POSTS } from '@/lib/graphql/queries';
 import { stripMarkdown } from '@/lib/blogText';
+import CoverImage from '@/components/blog/CoverImage';
 
 // "Latest Writing" strip on the home page, right after About: the 3 newest
 // live posts, so visitors find out there is a blog without hunting for the
@@ -83,7 +84,7 @@ const LatestWriting = () => {
                                 >
                                    <div className="latest_card_cover">
                                       {post.thumbnailUrl ? (
-                                         <img src={post.thumbnailUrl} alt="" loading="lazy" />
+                                         <CoverImage src={post.thumbnailUrl} />
                                       ) : (
                                          // No image: the opening words stand in for a cover.
                                          <p className="latest_card_cover_text">{stripMarkdown(post.content)}</p>

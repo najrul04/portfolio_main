@@ -77,6 +77,10 @@
   );
 }
 
+.latest_card_cover .cover_image_wrap {
+  height: 100%;
+}
+
 .latest_card_cover img {
   width: 100%;
   height: 100%;
@@ -84,7 +88,11 @@
   transition: transform 0.5s ease;
 }
 
-.latest_card:hover .latest_card_cover img {
+.latest_card:hover .latest_card_cover .cover_image_wrap {
+  height: 100%;
+}
+
+.latest_card_cover img {
   transform: scale(1.04);
 }
 

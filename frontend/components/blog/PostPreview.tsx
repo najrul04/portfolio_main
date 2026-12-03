@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import type { ComponentPropsWithoutRef } from 'react';
 import PdfCarousel from './PdfCarousel';
+import CoverImage from './CoverImage';
 
 // An uploaded PDF is embedded as ![Title](url#pdf) and shown as a carousel.
 const isPdf = (src: unknown): src is string => typeof src === 'string' && src.endsWith('#pdf');
@@ -35,7 +36,13 @@ const PostPreview = ({ content }: PostPreviewProps) => (
                isPdf(props.src) ? (
                   <PdfCarousel src={props.src} title={props.alt} />
                ) : (
-                  <img loading="lazy" {...props} className="post_preview_img" />
+                  // Shimmer + spinner while it loads; the text around it shows right away.
+                  <CoverImage
+                     src={typeof props.src === 'string' ? props.src : ''}
+                     alt={props.alt}
+                     className="post_preview_img_wrap"
+                     imgClassName="post_preview_img"
+                  />
                ),
             // Markdown wraps a lone image in <p>; a carousel is a <div>, which
             // can't sit inside <p>, so a PDF-only paragraph renders as a <div>.

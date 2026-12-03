@@ -171,11 +171,16 @@
 
 /* ── Image ─────────────────────────────────────────────── */
 
+.post_preview_img_wrap {
+   margin: 1.2rem 0;
+   border-radius: 0.4rem;
+}
+
 .post_preview_img {
    max-width: 100%;
    height: auto;
    display: block;
-   margin: 1.2rem auto;
+   margin: 0 auto;
    border-radius: 0.4rem;
    border: 1px solid rgba(255, 255, 255, 0.08);
 }
