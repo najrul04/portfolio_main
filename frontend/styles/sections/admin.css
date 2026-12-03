@@ -231,6 +231,41 @@
    width: 3rem;
 }
 
+/* Title cell: cover thumbnail beside the title and slug. */
+.admin_post_cell {
+   display: flex;
+   align-items: center;
+   gap: 0.9rem;
+}
+
+.admin_post_thumb {
+   flex: 0 0 auto;
+   width: 72px;
+   height: 48px;
+   border-radius: 6px;
+   overflow: hidden;
+   background: rgba(255, 255, 255, 0.04);
+   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.admin_post_thumb .cover_image_wrap,
+.admin_post_thumb img {
+   width: 100%;
+   height: 100%;
+   object-fit: cover;
+   display: block;
+}
+
+/* The shared loader's 9rem skeleton and spinner are sized for blog cards;
+   the 48px thumbnail keeps only the shimmer. */
+.admin_post_thumb .cover_image_wrap:not(.is-loaded) {
+   min-height: 0;
+}
+
+.admin_post_thumb .cover_image_spinner {
+   display: none;
+}
+
 .admin_col_status {
    width: 7rem;
 }

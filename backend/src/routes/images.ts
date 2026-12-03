@@ -10,18 +10,24 @@ const router = Router();
 // reasonable. Above this, force users to compress (or, in the future, swap
 // to an object store).
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+// PDFs (slide decks shown as a carousel in posts) get a bigger cap.
+// Must match MAX_PDF_BYTES in frontend/lib/uploadImage.ts.
+const MAX_PDF_BYTES = 15 * 1024 * 1024;
+const isPdf = (mimetype: string) => mimetype === 'application/pdf';
 
 // memoryStorage = file kept as a Buffer in RAM instead of written to disk first.
 // At 5MB max this is fine; for huge files you'd switch to diskStorage + stream
 // from disk to Postgres to keep memory flat.
 const upload = multer({
    storage: multer.memoryStorage(),
-   limits: { fileSize: MAX_UPLOAD_BYTES },
+   // Multer only knows one limit, so it gets the larger (PDF) cap and the
+   // image cap is enforced in the route handler.
+   limits: { fileSize: MAX_PDF_BYTES },
    fileFilter: (_req, file, cb) => {
-      if (!file.mimetype.startsWith('image/')) {
+      if (!file.mimetype.startsWith('image/') && !isPdf(file.mimetype)) {
          // Multer's typings want `cb(null, false)` for "reject", or `cb(error)` for crash.
          // We pass an Error so the route's error handler can return a clean 400.
-         cb(new Error('Only image files are allowed'));
+         cb(new Error('Only image or PDF files are allowed'));
          return;
       }
       cb(null, true);
@@ -49,6 +55,9 @@ router.post(
       const file = req.file;
       if (!file) {
          return res.status(400).json({ error: 'No file uploaded (expected field name "image")' });
+      }
+      if (!isPdf(file.mimetype) && file.size > MAX_UPLOAD_BYTES) {
+         return res.status(400).json({ error: 'File too large' });
       }
 
       const image = await prisma.image.create({
@@ -110,6 +119,7 @@ router.get('/images/:id', async (req: Request, res: Response) => {
    // WHY: public uploads now exist; never let a browser sniff bytes into
    // something other than the stored image type.
    res.set('X-Content-Type-Options', 'nosniff');
+   if (isPdf(image.mimeType)) res.set('Content-Disposition', 'inline');
    res.send(image.data);
 });
 

@@ -69,8 +69,11 @@ const withCounts = { _count: { select: { reactions: true, comments: true } } } a
 // stays conservative — won't match HTML <img> or nested parens in URLs.
 const extractFirstImageUrl = (markdown: string | null | undefined): string | null => {
    if (!markdown) return null;
-   const match = markdown.match(/!\[[^\]]*\]\(([^)\s]+)\)/);
-   return match ? match[1] : null;
+   // Skip embedded PDFs (![Title](url#pdf)): they aren't images.
+   for (const match of markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) {
+      if (!match[1].endsWith('#pdf')) return match[1];
+   }
+   return null;
 };
 
 export const postResolvers = {

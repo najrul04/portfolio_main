@@ -9,10 +9,11 @@ import {
    AiOutlineUnorderedList,
    AiOutlineOrderedList,
    AiOutlineCode,
+   AiOutlineFilePdf,
 } from 'react-icons/ai';
 import { BiHeading } from 'react-icons/bi';
 import { RiDoubleQuotesL } from 'react-icons/ri';
-import { uploadImage, validateImageFile } from '@/lib/uploadImage';
+import { uploadImage, validateImageFile, validatePdfFile } from '@/lib/uploadImage';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 
 // Preview is loaded lazily so react-markdown + remark-gfm (~55kb gzipped)
@@ -106,6 +107,7 @@ const MarkdownEditor = ({
    const isWriting = variant === 'writing';
    useAutoGrow(textareaRef, value, isWriting && !paused);
    const fileInputRef = useRef<HTMLInputElement>(null);
+   const pdfInputRef = useRef<HTMLInputElement>(null);
    const [tab, setTab] = useState<'write' | 'preview'>('write');
    const [imageDialog, setImageDialog] = useState<ImageDialogState | null>(null);
    const [uploading, setUploading] = useState(false);
@@ -161,10 +163,11 @@ const MarkdownEditor = ({
       }
    };
 
-   const insertImageMarkdown = (url: string, alt = '') => {
+   // block = put it on its own paragraph (a PDF carousel can't sit inside text).
+   const insertImageMarkdown = (url: string, alt = '', block = false) => {
       const ta = textareaRef.current;
       if (!ta) return;
-      const md = `![${alt}](${url})`;
+      const md = block ? `\n\n![${alt}](${url})\n\n` : `![${alt}](${url})`;
       const { selectionStart: start, value } = ta;
       const newValue = value.slice(0, start) + md + value.slice(start);
       applyEdit({
@@ -186,6 +189,27 @@ const MarkdownEditor = ({
       try {
          const url = await uploadImage(file);
          insertImageMarkdown(url, file.name.replace(/\.[^.]+$/, ''));
+      } catch (err) {
+         window.alert(err instanceof Error ? err.message : 'Upload failed.');
+      } finally {
+         setUploading(false);
+      }
+   };
+
+   // A PDF uploads like an image and is embedded as ![Title](url#pdf); the
+   // post renders that as a LinkedIn-style slide carousel (PdfCarousel).
+   const handlePdf = async (file: File | undefined) => {
+      if (!file) return;
+      const invalid = validatePdfFile(file);
+      if (invalid) {
+         window.alert(invalid);
+         return;
+      }
+
+      setUploading(true);
+      try {
+         const url = await uploadImage(file);
+         insertImageMarkdown(`${url}#pdf`, file.name.replace(/\.pdf$/i, ''), true);
       } catch (err) {
          window.alert(err instanceof Error ? err.message : 'Upload failed.');
       } finally {
@@ -265,9 +289,28 @@ const MarkdownEditor = ({
          >
             <AiOutlinePicture />
          </button>
+         <button
+            type="button"
+            title="PDF document (shown as slides)"
+            aria-label="Insert PDF document"
+            onClick={() => pdfInputRef.current?.click()}
+            disabled={disabled || uploading}
+         >
+            <AiOutlineFilePdf />
+         </button>
+         <input
+            ref={pdfInputRef}
+            type="file"
+            accept="application/pdf"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+               handlePdf(e.target.files?.[0]);
+               e.target.value = ''; // picking the same file twice still fires onChange
+            }}
+         />
          {uploading && (
             <span className="md_toolbar_status" role="status">
-               Uploading image…
+               Uploading…
             </span>
          )}
       </div>

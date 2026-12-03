@@ -287,6 +287,7 @@
 
 .cover_image_wrap {
    position: relative;
+   display: block;
 }
 
 .cover_image_wrap:not(.is-loaded) {
@@ -565,12 +566,17 @@
 
 /* Full image, never cropped: covers are often designed graphics with text
    near the edges, so height follows the image's own aspect ratio. */
+.blog_view_cover_wrap {
+   border-radius: 0.4rem;
+   margin-bottom: 1.5rem;
+   overflow: hidden;
+}
+
 .blog_view_cover {
    display: block;
    width: 100%;
    height: auto;
    border-radius: 0.4rem;
-   margin-bottom: 1.5rem;
    border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
