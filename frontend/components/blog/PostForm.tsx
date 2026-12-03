@@ -379,7 +379,7 @@ const PostForm = ({
    // Enter in the single-line-looking title/subtitle moves on instead of
    // inserting a newline (they are textareas only so long text can wrap).
    const enterMovesTo =
-      (next: React.RefObject<HTMLTextAreaElement>) =>
+      (next: React.RefObject<HTMLTextAreaElement | null>) =>
       (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();

@@ -13,8 +13,8 @@ Personal portfolio + blog, rebuilt from a legacy Vite/React app into a monorepo:
 
 | App | Stack | Dev port |
 |---|---|---|
-| `frontend/` | Next.js 14 (App Router), TypeScript, Apollo Client | 3000 |
-| `backend/` | Express + Apollo Server 4, Prisma, PostgreSQL, JWT | 4000 by default (`PORT` env overrides — local `.env` uses 4001) |
+| `frontend/` | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Apollo Client | 3000 |
+| `backend/` | Express + Apollo Server 5, Prisma, PostgreSQL, JWT | 4000 by default (`PORT` env overrides — local `.env` uses 4001) |
 
 ### Deployment (live as of 2026-07-05)
 
@@ -83,7 +83,7 @@ backend/
 
 ## 3. Backend
 
-- **GraphQL** at `/graphql` (Apollo Server 4 via `expressMiddleware`). Per-request
+- **GraphQL** at `/graphql` (Apollo Server 5 via `expressMiddleware` from `@as-integrations/express4`). Per-request
   context = `{ prisma, user }`; `user` comes from parsing the
   `Authorization: Bearer <JWT>` header.
 - **Auth:** single `Admin` row (email + bcrypt hash). Login mutation returns a JWT;
@@ -343,6 +343,27 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-12-03** — **Contact heading copy.** "Let's build your next LLM feature." → "Got an idea? Let's
+  talk." (`Contact.tsx`). LLM wording waits until there is a shipped LLM project to back it.
+
+- **2026-12-03** — **Security upgrade: Next 14 → 16, React 18 → 19 (clears all Dependabot alerts).**
+  Next 14.2.35 is out of support and carried every Next.js alert (critical RCE in the Image
+  Optimizer and on Windows hosts, SSRF, DoS, middleware bypass) plus its nested postcss 8.4.31.
+  Versions: `next` 16.5.0 (Turbopack build), `react`/`react-dom` 19.3, `@types/react(-dom)` 19,
+  `framer-motion` 7 → 14, `react-vertical-timeline-component` 3.6 → 4.0, `eslint` 8 → 9,
+  `eslint-config-next` 14 → 16.5. Code: `app/blog/[slug]/layout.tsx` `generateMetadata` awaits
+  the now-async `params`; React 19 ref types (`RefObject<T | null>`) in `PostForm.tsx` and
+  `MarkdownEditor.tsx`; `ShareBar.tsx` uses `ReactElement` (no global `JSX` namespace);
+  `lib/motion.ts` types transition `type` as `AnimationGeneratorType`. `next.config.mjs` drops
+  `images.remotePatterns: '**'`: nothing uses `next/image`, and the wildcard made `/_next/image`
+  a public image proxy (the advisories' attack surface). Lint: `next lint` is gone in Next 16, so
+  `frontend/eslint.config.mjs` (flat config) + `"lint": "eslint ."`; the new React Compiler hook
+  rules report 28 pre-existing errors (setState in effect, refs during render) left for a separate
+  pass. Root `package.json` `overrides`: `@graphql-tools/utils` ~12.0.4 (Apollo Server 5.5 pins
+  `<12.0.2`, below the prototype-pollution fix) and nodemon's `minimatch` ^11.0.10. Next rewrote
+  `tsconfig.json` (`jsx: react-jsx`, `.next/dev/types` include). `npm audit`: 0 vulnerabilities.
+  Vercel needs Node ≥ 20.9.
 
 - **2026-12-03** — **Image loading states + centered portfolio card.** `CoverImage` (shimmer +
   spinner until the image loads) now also wraps the post page cover, inline markdown images in

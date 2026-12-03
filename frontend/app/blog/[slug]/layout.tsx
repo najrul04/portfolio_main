@@ -49,9 +49,11 @@ const absoluteImage = (src: string | null): string | null => {
 export async function generateMetadata({
    params,
 }: {
-   params: { slug: string };
+   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-   const post = await fetchPostMeta(params.slug);
+   // WHY: since Next 15 route params are async; Next 16 removed the sync fallback.
+   const { slug } = await params;
+   const post = await fetchPostMeta(slug);
    const title = post?.title ?? 'Blog | MD Najrul Islam Sumon';
    const description =
       post?.excerpt ?? 'Posts on full-stack development by MD Najrul Islam Sumon.';
@@ -62,7 +64,7 @@ export async function generateMetadata({
       description,
       openGraph: {
          type: 'article',
-         url: `${SITE_URL}/blog/${params.slug}`,
+         url: `${SITE_URL}/blog/${slug}`,
          title,
          description,
          siteName: 'MD Najrul Islam Sumon | Portfolio',
