@@ -8,6 +8,7 @@ import { AiOutlineArrowLeft } from 'react-icons/ai';
 import { POST_BY_SLUG } from '@/lib/graphql/queries';
 import SourceBadge from '@/components/blog/SourceBadge';
 import CoverImage from '@/components/blog/CoverImage';
+import PostVideo from '@/components/blog/PostVideo';
 import PostFooter from '@/components/blog/PostFooter';
 
 // Lazy-load the markdown renderer — ~55kb of markdown libs only ship when a
@@ -21,6 +22,7 @@ interface Post {
    content: string;
    excerpt: string | null;
    coverImage: string | null;
+   coverVideo: string | null;
    sourceUrl: string | null;
    tags: string[] | null;
    publishedAt: string | null;
@@ -98,12 +100,17 @@ const BlogPost = () => {
                         <SourceBadge url={post.sourceUrl} className="blog_source_link--inline" />
                      )}
                   </div>
-                  {post.coverImage && (
-                     <CoverImage
-                        src={post.coverImage}
-                        className="blog_view_cover_wrap"
-                        imgClassName="blog_view_cover"
-                     />
+                  {post.coverVideo ? (
+                     // The cover image, if set, is the video's thumbnail.
+                     <PostVideo src={post.coverVideo} poster={post.coverImage ?? undefined} title={post.title} />
+                  ) : (
+                     post.coverImage && (
+                        <CoverImage
+                           src={post.coverImage}
+                           className="blog_view_cover_wrap"
+                           imgClassName="blog_view_cover"
+                        />
+                     )
                   )}
                   <Suspense fallback={<p className="text-light">Loading…</p>}>
                      <PostPreview content={post.content} />

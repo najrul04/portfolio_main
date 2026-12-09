@@ -62,6 +62,7 @@ export const POST_BY_SLUG = gql`
          content
          excerpt
          coverImage
+         coverVideo
          sourceUrl
          tags
          publishedAt
@@ -104,6 +105,7 @@ export const POST_BY_ID = gql`
          content
          excerpt
          coverImage
+         coverVideo
          sourceUrl
          tags
          published

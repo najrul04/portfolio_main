@@ -45,6 +45,23 @@ export const validatePdfFile = (file: File): string | null => {
    return null;
 };
 
+// Videos embedded in posts. Must match MAX_VIDEO_BYTES and VIDEO_TYPES in the backend.
+export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
+
+export const validateVideoFile = (file: File): string | null => {
+   if (!VIDEO_TYPES.includes(file.type)) {
+      return 'That file is not a supported video. Pick an MP4, WebM or MOV file.';
+   }
+   if (file.size > MAX_VIDEO_BYTES) {
+      return (
+         `Video is too large (${toMb(file.size)}MB). ` +
+         `Max ${MAX_VIDEO_BYTES / 1024 / 1024}MB. Compress it first or paste a video link instead.`
+      );
+   }
+   return null;
+};
+
 // Uploads to backend `POST /images` and returns the public URL of the stored image.
 // Throws on auth failure, size limit, network, or non-image mimetype.
 export const uploadImage = async (file: File): Promise<string> => {

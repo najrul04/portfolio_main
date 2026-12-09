@@ -10,6 +10,8 @@ import {
 } from 'react-icons/ai';
 import MarkdownEditor from './MarkdownEditor';
 import CoverImageField from './CoverImageField';
+import PostVideo from './PostVideo';
+import DateTimePicker from './DateTimePicker';
 import SourceBadge from './SourceBadge';
 import { generateSlug } from '@/lib/utils/slug';
 import { useAutoGrow } from '@/lib/useAutoGrow';
@@ -34,6 +36,7 @@ export interface PostFormInitial {
    slug?: string | null;
    excerpt?: string | null;
    coverImage?: string | null;
+   coverVideo?: string | null;
    sourceUrl?: string | null;
    tags?: string[] | null;
    content?: string | null;
@@ -47,6 +50,8 @@ export interface PostFormValues {
    slug: string;
    excerpt: string;
    coverImage: string | null;
+   // Optional top-of-post video; coverImage is then its thumbnail.
+   coverVideo: string | null;
    sourceUrl: string | null;
    tags: string[];
    content: string;
@@ -64,6 +69,7 @@ interface PostDraft {
    slug: string;
    excerpt: string;
    coverImage: string;
+   coverVideo: string;
    sourceUrl: string;
    tags: string; // comma-separated string in the form, split on submit
    content: string;
@@ -90,6 +96,7 @@ const emptyDraft: PostDraft = {
    slug: '',
    excerpt: '',
    coverImage: '',
+   coverVideo: '',
    sourceUrl: '',
    tags: '',
    content: '',
@@ -127,6 +134,7 @@ const postToDraft = (post: PostFormInitial): PostDraft => ({
    slug: post.slug ?? '',
    excerpt: post.excerpt ?? '',
    coverImage: post.coverImage ?? '',
+   coverVideo: post.coverVideo ?? '',
    sourceUrl: post.sourceUrl ?? '',
    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
    content: post.content ?? '',
@@ -460,6 +468,7 @@ const PostForm = ({
          slug: draft.slug.trim() || generateSlug(draft.title),
          excerpt: draft.excerpt.trim(),
          coverImage: draft.coverImage.trim() || null,
+         coverVideo: draft.coverVideo.trim() || null,
          sourceUrl: draft.sourceUrl.trim() || null,
          tags: parseTags(draft.tags),
          content: draft.content,
@@ -511,6 +520,8 @@ const PostForm = ({
          <CoverImageField
             value={draft.coverImage}
             onChange={setField('coverImage')}
+            video={draft.coverVideo}
+            onVideoChange={setField('coverVideo')}
             disabled={submitting}
          />
          <textarea
@@ -661,8 +672,10 @@ const PostForm = ({
                               <SourceBadge url={draft.sourceUrl.trim()} className="blog_source_link--inline" />
                            )}
                         </div>
-                        {draft.coverImage && (
-                           <img src={draft.coverImage} alt="" className="blog_view_cover" />
+                        {draft.coverVideo ? (
+                           <PostVideo src={draft.coverVideo} poster={draft.coverImage} title={draft.title} />
+                        ) : (
+                           draft.coverImage && <img src={draft.coverImage} alt="" className="blog_view_cover" />
                         )}
                         {draft.content.trim() ? (
                            <Suspense fallback={<p className="text-light">Loading preview…</p>}>
@@ -725,20 +738,17 @@ const PostForm = ({
                         // announced as the input's description (aria-describedby), not its name.
                         <div className="blog_field post_form_schedule">
                            <label htmlFor="post_form_schedule_input">Publish at</label>
-                           <input
+                           <DateTimePicker
                               id="post_form_schedule_input"
-                              type="datetime-local"
                               value={draft.scheduleAt}
-                              // No min attribute on purpose: it would make the browser's
-                              // picker the source of truth instead of the inline error
-                              // that handleSubmit shows.
-                              onChange={(e) => {
+                              onChange={(scheduleAt) => {
                                  setScheduleError(null);
                                  setFormError(null);
-                                 setDraft((prev) => ({ ...prev, scheduleAt: e.target.value }));
+                                 setDraft((prev) => ({ ...prev, scheduleAt }));
                               }}
-                              aria-invalid={!!scheduleError}
-                              aria-describedby={
+                              invalid={!!scheduleError}
+                              disabled={submitting}
+                              describedBy={
                                  scheduleError
                                     ? 'post_form_schedule_hint post_form_schedule_error'
                                     : 'post_form_schedule_hint'

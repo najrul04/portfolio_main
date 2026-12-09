@@ -11,6 +11,7 @@ interface PostInput {
    content: string;
    excerpt: string;
    coverImage?: string | null;
+   coverVideo?: string | null;
    sourceUrl?: string | null;
    tags: string[];
    published?: boolean | null;
@@ -69,9 +70,9 @@ const withCounts = { _count: { select: { reactions: true, comments: true } } } a
 // stays conservative — won't match HTML <img> or nested parens in URLs.
 const extractFirstImageUrl = (markdown: string | null | undefined): string | null => {
    if (!markdown) return null;
-   // Skip embedded PDFs (![Title](url#pdf)): they aren't images.
-   for (const match of markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) {
-      if (!match[1].endsWith('#pdf')) return match[1];
+   // Skip embedded PDFs (#pdf) and videos (#video): they aren't images.
+   for (const match of markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g)) {
+      if (!match[1].endsWith('#pdf') && !match[1].endsWith('#video')) return match[1];
    }
    return null;
 };
@@ -206,6 +207,7 @@ export const postResolvers = {
                content: input.content,
                excerpt: input.excerpt,
                coverImage: input.coverImage ?? null,
+               coverVideo: input.coverVideo?.trim() || null,
                sourceUrl: input.sourceUrl?.trim() || null,
                tags: normalizeTags(input.tags),
                published,
@@ -241,6 +243,7 @@ export const postResolvers = {
                content: input.content,
                excerpt: input.excerpt,
                coverImage: input.coverImage ?? null,
+               coverVideo: input.coverVideo?.trim() || null,
                sourceUrl: input.sourceUrl?.trim() || null,
                tags: normalizeTags(input.tags),
                // `?? undefined` so omitting `published` leaves it untouched
