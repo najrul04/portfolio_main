@@ -344,6 +344,61 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-09**: **Editor buttons fixed and restyled.** The global `.btn` rule (globals.css,
+  `@layer components`) is emitted after the section CSS, so `.post_editor_preview_btn` /
+  `.post_editor_primary` / `.admin_action_btn` lost their `display: inline-flex` and the icon sat
+  glued to its label ("Edit", "Preview", "Sign out"). Selectors are now `.btn.<class>` so they win
+  on specificity. Edit/Preview and Save/Publish/Update are 2.5rem pills; the primary keeps the
+  gradient with white text and a soft glow on hover instead of the global white flash.
+
+- **2026-12-07**: **Custom schedule picker.** The native `datetime-local` popup (unstylable, looked
+  out of place) is replaced by `components/blog/DateTimePicker.tsx`: a trigger showing the chosen
+  date and time, and a panel with quick picks (In 1 hour, Tonight 8 PM, Tomorrow 9 AM, Next Mon
+  9 AM), a month calendar (past days disabled), hour/minute steppers (5-minute steps, arrow keys
+  work) with an AM/PM toggle, and a "Goes live in ..." summary. Same value format
+  (`YYYY-MM-DDTHH:mm`), so `PostForm` validation is unchanged. The panel is `position: fixed` from
+  the trigger's rect because the settings sidebar scrolls and would clip it. Styles:
+  `styles/sections/date-time-picker.css` (tokens only).
+
+- **2026-12-07**: **Video in posts, with optional thumbnail.** The editor toolbar has a Video button
+  (camera icon) opening a dialog: upload a video or paste a direct file link, optionally upload or
+  link a thumbnail, and set a title. Inserted as `![Title](url#video "thumbnail-url")` on its own
+  paragraph (the markdown image title slot carries the thumbnail, so no schema change).
+  `PostPreview` renders `#video` images with `components/blog/PostVideo.tsx`: a native `<video>`
+  with the thumbnail as `poster` (`preload="none"` when a thumbnail exists, else `metadata`).
+  `POST /images` now also accepts MP4, WebM and MOV up to 50MB (`MAX_VIDEO_BYTES`, mirrored in
+  `lib/uploadImage.ts`), and `GET /images/:id` answers HTTP Range requests for videos (206) so
+  Safari/iOS can play them and every browser can seek. Videos are stored in Postgres like images,
+  so watch the Neon storage quota. Styles: `.post_video*` in `post-preview.css`, `.md_modal_thumb`
+  in `markdown-editor.css`.
+  **Top-of-post media:** the editor's cover box is now "Add media" and takes an image or a video.
+  New nullable `Post.coverVideo` column (migration `20261207120000_add_post_cover_video`, applied
+  to the Neon DB in `backend/.env` on 2026-12-07; apply to any other DB with `prisma migrate deploy`
+  before deploying the backend). When a video is set, `coverImage` is its optional thumbnail
+  (poster), so blog cards, `thumbnailUrl` and OG images keep using an image. `CoverImageField`
+  takes optional `video` / `onVideoChange` props; `PostForm` preview and `app/blog/[slug]/page.tsx`
+  render `PostVideo` when `coverVideo` is set. `extractFirstImageUrl` now skips `#video` embeds and
+  tolerates image titles.
+
+- **2026-12-04**: **Copy protection + instant dock labels.** `globals.css`: body text is
+  `user-select: none`; exceptions are inputs, code blocks, mailto/tel links, `.copyable` (Contact
+  channel values) and `.admin_section`. Deters casual copying only. Dock icons swapped the slow
+  native `title` tooltip for `data-label` + a CSS `::after` label that shows on hover/focus with
+  no delay (`Nav.tsx`, `nav.css`); `aria-label` keeps them accessible.
+
+- **2026-12-04** — **Resume skill highlights follow one rule.** A mentor noticed the purple chips
+  ("what I work with most") didn't match the experience list: Python/Django were in Arrivanza's
+  stack but not highlighted, MongoDB was highlighted but only used at Invent. Rule now (comment in
+  `lib/resume.ts`): highlight if the current role uses it OR it appears in 3+ role stacks. Added:
+  Tailwind CSS, Figma, Python, Django, Vitest, Playwright. Removed: React Native, REST API,
+  MongoDB, PostgreSQL. The PDF resume is unchanged.
+
+- **2026-12-04**: **Core skills visible on the first role.** Recruiters scan the top role first and
+  saw no sign of the core frontend stack. Role `stack` entries now support `**item**` highlights
+  (`app/resume/page.tsx`; `lib/skillExperience.ts` strips the stars before matching). Arrivanza
+  stack leads with highlighted ReactJS, NextJS, TypeScript, JavaScript; Mohona Labs leads with
+  highlighted React Native. Arrivanza opener "Own the frontend" changed to "Lead frontend engineering".
+
 - **2026-12-03** — **Contact heading copy.** "Let's build your next LLM feature." → "Got an idea? Let's
   talk." (`Contact.tsx`). LLM wording waits until there is a shipped LLM project to back it.
 

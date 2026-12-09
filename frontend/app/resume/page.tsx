@@ -140,14 +140,19 @@ const ResumePage = () => {
                         <span className="resume_job_dates">{job.dates}</span>
                      </div>
                      <p className="resume_job_stack">
-                        {job.stack.map((tech) => (
-                           <span
-                              key={tech}
-                              className="resume_chip resume_chip_dim"
-                           >
-                              {tech}
-                           </span>
-                        ))}
+                        {job.stack.map((tech) => {
+                           const core =
+                              tech.startsWith("**") && tech.endsWith("**");
+                           const label = core ? tech.slice(2, -2) : tech;
+                           return (
+                              <span
+                                 key={label}
+                                 className={`resume_chip ${core ? "resume_chip_hl" : "resume_chip_dim"}`}
+                              >
+                                 {label}
+                              </span>
+                           );
+                        })}
                      </p>
                      <ul className="resume_bullets">
                         {job.bullets.map((bullet, i) => (

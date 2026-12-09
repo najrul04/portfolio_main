@@ -10,10 +10,11 @@ import {
    AiOutlineOrderedList,
    AiOutlineCode,
    AiOutlineFilePdf,
+   AiOutlineVideoCamera,
 } from 'react-icons/ai';
 import { BiHeading } from 'react-icons/bi';
 import { RiDoubleQuotesL } from 'react-icons/ri';
-import { uploadImage, validateImageFile, validatePdfFile } from '@/lib/uploadImage';
+import { uploadImage, validateImageFile, validatePdfFile, validateVideoFile } from '@/lib/uploadImage';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 
 // Preview is loaded lazily so react-markdown + remark-gfm (~55kb gzipped)
@@ -31,6 +32,16 @@ interface ImageDialogState {
    url: string;
    alt: string;
 }
+
+interface VideoDialogState {
+   url: string;
+   // Optional thumbnail shown over the video until it plays.
+   poster: string;
+   title: string;
+}
+
+// Which part of the video dialog is uploading, so each button shows its own status.
+type VideoUploadTarget = 'video' | 'poster' | null;
 
 interface MarkdownEditorProps {
    value: string;
@@ -108,6 +119,10 @@ const MarkdownEditor = ({
    useAutoGrow(textareaRef, value, isWriting && !paused);
    const fileInputRef = useRef<HTMLInputElement>(null);
    const pdfInputRef = useRef<HTMLInputElement>(null);
+   const videoInputRef = useRef<HTMLInputElement>(null);
+   const posterInputRef = useRef<HTMLInputElement>(null);
+   const [videoDialog, setVideoDialog] = useState<VideoDialogState | null>(null);
+   const [videoUploading, setVideoUploading] = useState<VideoUploadTarget>(null);
    const [tab, setTab] = useState<'write' | 'preview'>('write');
    const [imageDialog, setImageDialog] = useState<ImageDialogState | null>(null);
    const [uploading, setUploading] = useState(false);
@@ -217,6 +232,47 @@ const MarkdownEditor = ({
       }
    };
 
+   // Video and thumbnail upload inside the dialog and fill its URL fields, so the
+   // admin can still change the title or thumbnail before inserting.
+   const handleVideoDialogFile = async (target: 'video' | 'poster', file: File | undefined) => {
+      if (!file || !videoDialog) return;
+      const invalid = target === 'video' ? validateVideoFile(file) : validateImageFile(file);
+      if (invalid) {
+         window.alert(invalid);
+         return;
+      }
+
+      setVideoUploading(target);
+      try {
+         const url = await uploadImage(file);
+         // Functional update: the dialog may have been edited while uploading.
+         setVideoDialog((prev) => {
+            if (!prev) return prev;
+            if (target === 'poster') return { ...prev, poster: url };
+            return { ...prev, url, title: prev.title || file.name.replace(/\.[^.]+$/, '') };
+         });
+      } catch (err) {
+         window.alert(err instanceof Error ? err.message : 'Upload failed.');
+      } finally {
+         setVideoUploading(null);
+      }
+   };
+
+   // Embedded as ![Title](url#video "thumbnail-url"); PostPreview renders it
+   // as a <video> with the thumbnail as its poster.
+   const submitVideoDialog = (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      // Same reason as the image dialog: don't submit the surrounding post form.
+      e.stopPropagation();
+      if (!videoDialog?.url) return;
+      const url = videoDialog.url.trim().replace(/#.*$/, '');
+      // Brackets and quotes would break the markdown syntax around them.
+      const title = videoDialog.title.replace(/[[\]]/g, '');
+      const poster = videoDialog.poster.trim().replace(/"/g, '%22');
+      insertImageMarkdown(poster ? `${url}#video "${poster}"` : `${url}#video`, title, true);
+      setVideoDialog(null);
+   };
+
    const submitImageDialog = (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       // This dialog renders inside PostForm's <form>, and React synthetic submit
@@ -297,6 +353,15 @@ const MarkdownEditor = ({
             disabled={disabled || uploading}
          >
             <AiOutlineFilePdf />
+         </button>
+         <button
+            type="button"
+            title="Video (with optional thumbnail)"
+            aria-label="Insert video"
+            onClick={() => setVideoDialog({ url: '', poster: '', title: '' })}
+            disabled={disabled || uploading}
+         >
+            <AiOutlineVideoCamera />
          </button>
          <input
             ref={pdfInputRef}
@@ -451,6 +516,111 @@ const MarkdownEditor = ({
                         Cancel
                      </button>
                      <button type="submit" className="btn btn-primary" disabled={!imageDialog.url}>
+                        Insert
+                     </button>
+                  </div>
+               </form>
+            </div>
+         )}
+
+         {videoDialog && (
+            <div
+               className="md_modal_backdrop"
+               // Don't lose an in-flight upload by clicking outside.
+               onClick={() => !videoUploading && setVideoDialog(null)}
+            >
+               <form
+                  className="md_modal"
+                  onClick={(e) => e.stopPropagation()}
+                  onSubmit={submitVideoDialog}
+               >
+                  <h4>Insert video</h4>
+
+                  <label className="blog_field">
+                     <span>Video URL (MP4, WebM or MOV file link)</span>
+                     <input
+                        type="url"
+                        value={videoDialog.url}
+                        onChange={(e) => setVideoDialog({ ...videoDialog, url: e.target.value })}
+                        placeholder="https://example.com/video.mp4"
+                        autoFocus
+                     />
+                  </label>
+                  <button
+                     type="button"
+                     className="btn"
+                     onClick={() => videoInputRef.current?.click()}
+                     disabled={videoUploading !== null}
+                  >
+                     {videoUploading === 'video' ? 'Uploading video…' : 'Upload video from this device'}
+                  </button>
+                  <input
+                     ref={videoInputRef}
+                     type="file"
+                     accept="video/mp4,video/webm,video/quicktime"
+                     style={{ display: 'none' }}
+                     onChange={(e) => {
+                        handleVideoDialogFile('video', e.target.files?.[0]);
+                        e.target.value = '';
+                     }}
+                  />
+
+                  <label className="blog_field">
+                     <span>Thumbnail URL (optional, shown before the video plays)</span>
+                     <input
+                        type="url"
+                        value={videoDialog.poster}
+                        onChange={(e) => setVideoDialog({ ...videoDialog, poster: e.target.value })}
+                        placeholder="https://example.com/thumbnail.jpg"
+                     />
+                  </label>
+                  <button
+                     type="button"
+                     className="btn"
+                     onClick={() => posterInputRef.current?.click()}
+                     disabled={videoUploading !== null}
+                  >
+                     {videoUploading === 'poster' ? 'Uploading thumbnail…' : 'Upload thumbnail from this device'}
+                  </button>
+                  <input
+                     ref={posterInputRef}
+                     type="file"
+                     accept="image/*"
+                     style={{ display: 'none' }}
+                     onChange={(e) => {
+                        handleVideoDialogFile('poster', e.target.files?.[0]);
+                        e.target.value = '';
+                     }}
+                  />
+                  {videoDialog.poster && (
+                     // eslint-disable-next-line @next/next/no-img-element
+                     <img className="md_modal_thumb" src={videoDialog.poster} alt="Thumbnail preview" />
+                  )}
+
+                  <label className="blog_field">
+                     <span>Title (optional, read by screen readers)</span>
+                     <input
+                        type="text"
+                        value={videoDialog.title}
+                        onChange={(e) => setVideoDialog({ ...videoDialog, title: e.target.value })}
+                        placeholder="What the video shows"
+                     />
+                  </label>
+
+                  <div className="md_modal_actions">
+                     <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setVideoDialog(null)}
+                        disabled={videoUploading !== null}
+                     >
+                        Cancel
+                     </button>
+                     <button
+                        type="submit"
+                        className="btn btn-primary"
+                        disabled={!videoDialog.url || videoUploading !== null}
+                     >
                         Insert
                      </button>
                   </div>

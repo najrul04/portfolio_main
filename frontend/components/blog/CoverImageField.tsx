@@ -1,14 +1,30 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { AiOutlineCloudUpload, AiOutlineDelete, AiOutlineSwap, AiOutlineLink } from 'react-icons/ai';
-import { uploadImage, validateImageFile } from '@/lib/uploadImage';
+import {
+   AiOutlineCloudUpload,
+   AiOutlineDelete,
+   AiOutlineSwap,
+   AiOutlineLink,
+   AiOutlinePicture,
+   AiOutlineVideoCamera,
+} from 'react-icons/ai';
+import { uploadImage, validateImageFile, validateVideoFile } from '@/lib/uploadImage';
 
 interface CoverImageFieldProps {
    value: string; // current cover URL, '' when there is none
    onChange: (url: string) => void;
+   // Optional cover video. When set, the cover image above is its thumbnail
+   // (shown on top of the video until it plays, and on blog cards / link previews).
+   // Leave onVideoChange out to keep this an image-only field.
+   video?: string;
+   onVideoChange?: (url: string) => void;
    disabled?: boolean;
 }
+
+const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime';
+
+type UploadTarget = 'cover' | 'thumbnail';
 
 // Accept only http(s) links for the paste option. WHY: the published page puts
 // this straight into <img src>, so a typo like "www.site.com/a.jpg" would
@@ -25,8 +41,16 @@ const isHttpUrl = (raw: string): boolean => {
 // Cover picker for the post editor: upload from the computer (button or drag
 // and drop) through the same backend endpoint as inline images, with pasting a
 // link kept as a secondary option. Shows the chosen cover wide, like the post.
-const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldProps) => {
+const CoverImageField = ({
+   value,
+   onChange,
+   video = '',
+   onVideoChange,
+   disabled = false,
+}: CoverImageFieldProps) => {
    const fileInputRef = useRef<HTMLInputElement>(null);
+   const thumbInputRef = useRef<HTMLInputElement>(null);
+   const allowVideo = !!onVideoChange;
    const [uploading, setUploading] = useState(false);
    const [error, setError] = useState<string | null>(null);
    const [dragOver, setDragOver] = useState(false);
@@ -34,9 +58,12 @@ const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldP
    const [linkDraft, setLinkDraft] = useState('');
    const busy = disabled || uploading;
 
-   const handleFile = async (file: File | undefined) => {
+   // target 'cover': a video becomes the cover video, an image the cover image.
+   // target 'thumbnail': images only (the picture shown over the video).
+   const handleFile = async (file: File | undefined, target: UploadTarget = 'cover') => {
       if (!file) return;
-      const invalid = validateImageFile(file);
+      const isVideoFile = allowVideo && target === 'cover' && file.type.startsWith('video/');
+      const invalid = isVideoFile ? validateVideoFile(file) : validateImageFile(file);
       if (invalid) {
          setError(invalid);
          return;
@@ -44,7 +71,9 @@ const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldP
       setError(null);
       setUploading(true);
       try {
-         onChange(await uploadImage(file));
+         const url = await uploadImage(file);
+         if (isVideoFile) onVideoChange?.(url);
+         else onChange(url);
          setLinkOpen(false);
       } catch (err) {
          setError(err instanceof Error ? err.message : 'Upload failed. Try again.');
@@ -54,6 +83,7 @@ const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldP
    };
 
    const openPicker = () => fileInputRef.current?.click();
+   const openThumbPicker = () => thumbInputRef.current?.click();
 
    const applyLink = () => {
       const url = linkDraft.trim();
@@ -95,15 +125,71 @@ const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldP
          <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept={allowVideo ? `image/*,${VIDEO_ACCEPT}` : 'image/*'}
             hidden
             onChange={(e) => {
                handleFile(e.target.files?.[0]);
                e.target.value = ''; // reset so picking the same file twice still fires onChange
             }}
          />
+         <input
+            ref={thumbInputRef}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+               handleFile(e.target.files?.[0], 'thumbnail');
+               e.target.value = '';
+            }}
+         />
 
-         {value ? (
+         {video ? (
+            <div className={`cover_field_preview ${dragOver ? 'is-drag' : ''}`} {...dropProps}>
+               <video
+                  className="cover_field_video"
+                  src={video}
+                  poster={value || undefined}
+                  controls
+                  playsInline
+                  preload="metadata"
+               />
+               {uploading && <span className="cover_field_overlay" role="status">Uploading…</span>}
+               <div className="cover_field_actions">
+                  <button type="button" className="cover_field_btn" onClick={openThumbPicker} disabled={busy}>
+                     <AiOutlinePicture aria-hidden /> {value ? 'Change thumbnail' : 'Add thumbnail'}
+                  </button>
+                  {value && (
+                     <button
+                        type="button"
+                        className="cover_field_btn"
+                        onClick={() => {
+                           setError(null);
+                           onChange('');
+                        }}
+                        disabled={busy}
+                     >
+                        <AiOutlineDelete aria-hidden /> Remove thumbnail
+                     </button>
+                  )}
+                  <button
+                     type="button"
+                     className="cover_field_btn"
+                     onClick={() => {
+                        setError(null);
+                        onVideoChange?.('');
+                     }}
+                     disabled={busy}
+                  >
+                     <AiOutlineDelete aria-hidden /> Remove video
+                  </button>
+               </div>
+               {!value && (
+                  <p className="cover_field_hint cover_field_video_hint">
+                     Optional: add a thumbnail. It shows on top of the video until it plays, and on blog cards.
+                  </p>
+               )}
+            </div>
+         ) : value ? (
             <div className={`cover_field_preview ${dragOver ? 'is-drag' : ''}`} {...dropProps}>
                <img src={value} alt="Cover preview" />
                {uploading && <span className="cover_field_overlay" role="status">Uploading…</span>}
@@ -111,6 +197,12 @@ const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldP
                   <button type="button" className="cover_field_btn" onClick={openPicker} disabled={busy}>
                      <AiOutlineSwap aria-hidden /> Replace
                   </button>
+                  {allowVideo && (
+                     // The current image stays as the new video's thumbnail.
+                     <button type="button" className="cover_field_btn" onClick={openPicker} disabled={busy}>
+                        <AiOutlineVideoCamera aria-hidden /> Add video
+                     </button>
+                  )}
                   <button
                      type="button"
                      className="cover_field_btn"
@@ -128,13 +220,19 @@ const CoverImageField = ({ value, onChange, disabled = false }: CoverImageFieldP
             <div className={`cover_field_drop ${dragOver ? 'is-drag' : ''}`} {...dropProps}>
                <AiOutlineCloudUpload className="cover_field_icon" aria-hidden />
                <p className="cover_field_title">
-                  {uploading ? 'Uploading your cover…' : 'Add a cover image'}
+                  {uploading ? 'Uploading…' : allowVideo ? 'Add media' : 'Add a cover image'}
                </p>
-               <p className="cover_field_hint">Drag an image here, or</p>
+               <p className="cover_field_hint">
+                  {allowVideo ? 'Drag an image or video here, or' : 'Drag an image here, or'}
+               </p>
                <button type="button" className="btn cover_field_upload" onClick={openPicker} disabled={busy}>
                   {uploading ? 'Uploading…' : 'Upload from your computer'}
                </button>
-               <p className="cover_field_hint">Any image up to 5MB</p>
+               <p className="cover_field_hint">
+                  {allowVideo
+                     ? 'An image up to 5MB, or a video (MP4, WebM, MOV) up to 50MB'
+                     : 'Any image up to 5MB'}
+               </p>
                {!linkOpen && (
                   <button
                      type="button"

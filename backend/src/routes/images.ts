@@ -6,6 +6,30 @@ import { isTestimonialPhoto, verifyPhotoSignature } from '../lib/testimonialPhot
 
 const router = Router();
 
+// Parses a single "bytes=start-end" Range header into an inclusive [start, end].
+// Returns null when there is no (usable) header, so the full file is sent, and
+// 'invalid' when the range can't be satisfied (416). Multi-range requests are
+// rare for video and fall back to the full file.
+const parseRange = (header: string | undefined, size: number): [number, number] | null | 'invalid' => {
+   if (!header) return null;
+   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+   if (!match) return null;
+   const [, rawStart, rawEnd] = match;
+   if (rawStart === '' && rawEnd === '') return null;
+   let start: number;
+   let end: number;
+   if (rawStart === '') {
+      // "bytes=-500" = the last 500 bytes.
+      start = Math.max(size - Number(rawEnd), 0);
+      end = size - 1;
+   } else {
+      start = Number(rawStart);
+      end = rawEnd === '' ? size - 1 : Math.min(Number(rawEnd), size - 1);
+   }
+   if (start >= size || start > end) return 'invalid';
+   return [start, end];
+};
+
 // 5MB cap — generous enough for most photos, small enough to keep DB rows
 // reasonable. Above this, force users to compress (or, in the future, swap
 // to an object store).
@@ -14,20 +38,28 @@ const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 // Must match MAX_PDF_BYTES in frontend/lib/uploadImage.ts.
 const MAX_PDF_BYTES = 15 * 1024 * 1024;
 const isPdf = (mimetype: string) => mimetype === 'application/pdf';
+// Videos embedded in posts. Must match MAX_VIDEO_BYTES in frontend/lib/uploadImage.ts.
+// WHY 50MB: bytes live in Postgres (no object store yet), so this keeps one
+// upload from eating the database quota. Long videos belong on YouTube.
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+// WHY a fixed list instead of video/*: only formats every modern browser can
+// play in a <video> tag. .mov (quicktime) is H.264 from phones in practice.
+const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
+const isVideo = (mimetype: string) => VIDEO_TYPES.has(mimetype);
 
 // memoryStorage = file kept as a Buffer in RAM instead of written to disk first.
 // At 5MB max this is fine; for huge files you'd switch to diskStorage + stream
 // from disk to Postgres to keep memory flat.
 const upload = multer({
    storage: multer.memoryStorage(),
-   // Multer only knows one limit, so it gets the larger (PDF) cap and the
-   // image cap is enforced in the route handler.
-   limits: { fileSize: MAX_PDF_BYTES },
+   // Multer only knows one limit, so it gets the largest (video) cap and the
+   // image and PDF caps are enforced in the route handler.
+   limits: { fileSize: MAX_VIDEO_BYTES },
    fileFilter: (_req, file, cb) => {
-      if (!file.mimetype.startsWith('image/') && !isPdf(file.mimetype)) {
+      if (!file.mimetype.startsWith('image/') && !isPdf(file.mimetype) && !isVideo(file.mimetype)) {
          // Multer's typings want `cb(null, false)` for "reject", or `cb(error)` for crash.
          // We pass an Error so the route's error handler can return a clean 400.
-         cb(new Error('Only image or PDF files are allowed'));
+         cb(new Error('Only image, PDF or video (MP4, WebM, MOV) files are allowed'));
          return;
       }
       cb(null, true);
@@ -56,7 +88,12 @@ router.post(
       if (!file) {
          return res.status(400).json({ error: 'No file uploaded (expected field name "image")' });
       }
-      if (!isPdf(file.mimetype) && file.size > MAX_UPLOAD_BYTES) {
+      const cap = isVideo(file.mimetype)
+         ? MAX_VIDEO_BYTES
+         : isPdf(file.mimetype)
+           ? MAX_PDF_BYTES
+           : MAX_UPLOAD_BYTES;
+      if (file.size > cap) {
          return res.status(400).json({ error: 'File too large' });
       }
 
@@ -120,6 +157,23 @@ router.get('/images/:id', async (req: Request, res: Response) => {
    // something other than the stored image type.
    res.set('X-Content-Type-Options', 'nosniff');
    if (isPdf(image.mimeType)) res.set('Content-Disposition', 'inline');
+
+   // Videos need HTTP Range support. WHY: Safari/iOS refuse to play a <video>
+   // whose server ignores Range, and every browser uses ranges to seek.
+   if (isVideo(image.mimeType)) {
+      res.set('Accept-Ranges', 'bytes');
+      const range = parseRange(req.headers.range, image.size);
+      if (range === 'invalid') {
+         res.set('Content-Range', `bytes */${image.size}`);
+         return res.status(416).end();
+      }
+      if (range) {
+         const [start, end] = range;
+         res.set('Content-Range', `bytes ${start}-${end}/${image.size}`);
+         res.set('Content-Length', String(end - start + 1));
+         return res.status(206).send(image.data.subarray(start, end + 1));
+      }
+   }
    res.send(image.data);
 });
 
