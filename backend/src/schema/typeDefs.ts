@@ -13,6 +13,8 @@ export const typeDefs = `#graphql
     content: String!
     excerpt: String!
     coverImage: String
+    # Optional video shown at the top of the post. coverImage is its thumbnail.
+    coverVideo: String
     # Optional link to the original social post (LinkedIn/FB/Instagram…).
     # The frontend derives the platform logo from the URL's hostname.
     sourceUrl: String
@@ -127,6 +129,7 @@ export const typeDefs = `#graphql
     content: String!
     excerpt: String!
     coverImage: String
+    coverVideo: String
     sourceUrl: String
     tags: [String!]!
     published: Boolean

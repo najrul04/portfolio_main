@@ -63,6 +63,10 @@
    white-space: nowrap;
 }
 
+/* `.btn.` prefix: the global .btn (display: inline-block) loads after this
+   file and would otherwise cancel the flex gap between icon and label. */
+.btn.admin_action_btn,
+.btn.admin_back_btn,
 .admin_action_btn,
 .admin_back_btn {
    display: inline-flex;

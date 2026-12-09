@@ -84,34 +84,72 @@
    background: var(--color-bg-elevated);
 }
 
-.post_editor_preview_btn,
-.post_editor_primary {
+/* WHY the doubled `.btn.` selectors: the global .btn rule (globals.css,
+   @layer components) is emitted AFTER these section files, so a plain
+   .post_editor_preview_btn lost to it on display, padding and radius. That is
+   why the icon sat glued to the label. The extra class wins on specificity. */
+.btn.post_editor_preview_btn,
+.btn.post_editor_primary {
    display: inline-flex;
    align-items: center;
+   justify-content: center;
    gap: var(--space-2);
-   padding: 0.55rem 1rem;
+   height: 2.5rem;
+   padding: 0 var(--space-4);
+   border-radius: var(--radius-full);
    font-size: var(--text-sm);
+   font-weight: 500;
+   line-height: 1;
    white-space: nowrap;
+   transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease,
+      transform 0.2s ease;
 }
 
 /* Quiet secondary next to the gradient primary: neutral border instead of
    the global accent outline, and no white flash on hover. */
-.post_editor_preview_btn {
-   border-color: var(--color-border-strong);
+.btn.post_editor_preview_btn {
+   border: 1px solid var(--color-border-strong);
    background: var(--color-bg-elevated);
    color: var(--color-text-primary);
 }
 
-.post_editor_preview_btn:hover,
-.post_editor_preview_btn[aria-pressed='true'] {
-   background: var(--color-bg-card);
+.btn.post_editor_preview_btn:hover,
+.btn.post_editor_preview_btn[aria-pressed='true'] {
+   background: var(--color-accent-soft);
    color: var(--color-accent);
    border-color: rgba(var(--color-accent-rgb), 0.45);
 }
 
+.btn.post_editor_preview_btn:hover {
+   transform: translateY(-1px);
+}
+
 .post_editor_preview_btn svg {
    flex: none;
-   font-size: 1rem;
+   font-size: 1.05rem;
+}
+
+/* Primary (Save draft / Publish / Update): gradient pill with white text and
+   a soft glow on hover, instead of the global white-flash hover. */
+.btn.post_editor_primary {
+   border: 1px solid transparent;
+   background: var(--gradient-accent);
+   color: var(--color-text-primary);
+   font-weight: 600;
+   padding: 0 var(--space-6);
+}
+
+.btn.post_editor_primary:hover:not(:disabled) {
+   background: var(--gradient-accent);
+   color: var(--color-text-primary);
+   transform: translateY(-1px);
+   box-shadow: 0 6px 18px rgba(var(--color-accent-rgb), 0.4);
+}
+
+.btn.post_editor_preview_btn:focus-visible,
+.btn.post_editor_primary:focus-visible {
+   outline: 2px solid var(--color-accent);
+   outline-offset: 2px;
 }
 
 .post_editor .btn:disabled,
@@ -335,8 +373,9 @@
       display: none;
    }
 
-   .post_editor_preview_btn {
-      padding: 0.55rem 0.75rem;
+   .btn.post_editor_preview_btn {
+      width: 2.5rem;
+      padding: 0;
    }
 }
 
@@ -399,12 +438,6 @@
 .post_form_schedule > label {
    color: var(--color-light);
    font-size: 0.9rem;
-}
-
-/* Dark native calendar/clock popups to match the site theme. */
-.post_form_schedule input[type='datetime-local'] {
-   color-scheme: dark;
-   max-width: 20rem;
 }
 
 .post_form_error {
@@ -490,8 +523,31 @@
    position: absolute;
    top: var(--space-3);
    right: var(--space-3);
+   left: var(--space-3);
    display: flex;
+   flex-wrap: wrap;
+   justify-content: flex-end;
    gap: var(--space-2);
+   /* WHY: the row now spans the width (so buttons can wrap), but only the
+      buttons should catch clicks; the video controls underneath stay usable. */
+   pointer-events: none;
+}
+
+.cover_field_actions > * {
+   pointer-events: auto;
+}
+
+/* Cover video (the cover image, if any, is its poster/thumbnail). */
+.cover_field_video {
+   display: block;
+   width: 100%;
+   max-height: 70vh;
+   background: var(--color-bg-primary);
+}
+
+.cover_field_video_hint {
+   margin: 0;
+   padding: var(--space-2) var(--space-3);
 }
 
 .cover_field_btn {

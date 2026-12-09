@@ -23,6 +23,9 @@ model Post {
   content    String   // raw markdown — rendered on the frontend
   excerpt    String
   coverImage String?
+  // Optional video at the top of the post. coverImage doubles as its
+  // thumbnail (poster), so blog cards and link previews keep working.
+  coverVideo String?
   // Link to the original social post (LinkedIn/FB/Instagram…) this blog post
   // was adapted from. The frontend detects the platform from the hostname and
   // shows the matching logo — no separate "platform" column to keep in sync.

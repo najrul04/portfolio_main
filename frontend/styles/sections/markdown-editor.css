@@ -259,3 +259,21 @@
       justify-content: flex-start;
    }
 }
+
+/* ── Video dialog ──────────────────────────────────────── */
+
+/* The video dialog has more fields than the image one; keep it scrollable on
+   short screens instead of letting it run off the top. */
+.md_modal {
+   max-height: calc(100dvh - 2rem);
+   overflow-y: auto;
+}
+
+.md_modal_thumb {
+   display: block;
+   width: 100%;
+   max-height: 10rem;
+   object-fit: cover;
+   border-radius: var(--radius-md);
+   border: 1px solid var(--color-border);
+}

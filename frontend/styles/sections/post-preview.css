@@ -376,3 +376,24 @@
       transition: none;
    }
 }
+
+/* ---------------------------------------------------------------- Video
+   An embedded video (![Title](url#video "thumbnail-url")). The thumbnail is
+   the <video> poster. Component: components/blog/PostVideo.tsx. */
+.post_video {
+   margin: 1.6rem auto;
+   max-width: 720px;
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-lg);
+   background: var(--color-bg-card);
+   overflow: hidden;
+}
+
+.post_video_player {
+   display: block;
+   width: 100%;
+   max-height: 80vh;
+   /* Letterbox portrait phone videos instead of stretching them. */
+   object-fit: contain;
+   background: var(--color-bg-card);
+}
