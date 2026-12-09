@@ -246,3 +246,26 @@
       display: none;
    }
 }
+
+/* Copy protection: page text can't be selected or copied. WHY the exceptions:
+   recruiters copy the email/phone, readers copy code from posts, forms must
+   stay usable, and admin needs to copy its own data. Add .copyable to any
+   other element that must stay selectable. Deters casual copying only; the
+   text is still in the page source. */
+body {
+   -webkit-user-select: none;
+   user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+pre,
+code,
+a[href^='mailto:'],
+a[href^='tel:'],
+.copyable,
+.admin_section {
+   -webkit-user-select: text;
+   user-select: text;
+}

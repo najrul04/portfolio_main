@@ -130,7 +130,7 @@ const Contact = () => {
                            <span className="contact_channel_icon">{c.icon}</span>
                            <span className="contact_channel_text">
                               <small>{c.label}</small>
-                              <span>{c.value}</span>
+                              <span className="copyable">{c.value}</span>
                            </span>
                         </a>
                      ))}

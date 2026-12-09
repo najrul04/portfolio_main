@@ -90,7 +90,9 @@ export const getSkillExperience = (skillName: string, now = new Date()): SkillEx
    const roles = resume.experience.filter((role) => {
       if (match.allRoles) return true;
       if (match.companies?.includes(role.company)) return true;
-      if (match.stack?.some((s) => role.stack.includes(s))) return true;
+      // stack entries may be wrapped in **...** to highlight the chip
+      const stack = role.stack.map((s) => s.replace(/^\*\*(.*)\*\*$/, '$1'));
+      if (match.stack?.some((s) => stack.includes(s))) return true;
       const text = role.bullets.join(' ').toLowerCase();
       return match.text?.some((t) => text.includes(t.toLowerCase())) ?? false;
    });

@@ -33,15 +33,18 @@ export const resume = {
    },
    summary:
       'Full Stack Developer with hands-on experience building scalable web applications using **React, Next.js, Node.js, and Tailwind CSS**, working in an **AI-augmented development workflow** with agentic coding tools. Adept at translating UI/UX designs into responsive interfaces and collaborating across teams to deliver high-quality products.',
-   // **item** = highlighted chip (core skills), same convention as bullets
+   // **item** = highlighted chip, same convention as bullets.
+   // WHY this rule: highlights mean "what I work with most", so a skill is
+   // highlighted if the current role (Arrivanza) uses it OR it appears in 3+
+   // roles' stacks below. Re-check the chips whenever an experience stack changes.
    skills: [
       {
          group: 'Frontend',
-         items: ['HTML5', 'CSS3', 'Tailwind CSS', 'Bootstrap', '**JavaScript (ES6+)**', '**TypeScript**', '**React.js**', '**React Native**', '**Next.js**', 'Figma'],
+         items: ['HTML5', 'CSS3', '**Tailwind CSS**', 'Bootstrap', '**JavaScript (ES6+)**', '**TypeScript**', '**React.js**', 'React Native', '**Next.js**', '**Figma**'],
       },
       {
          group: 'Backend',
-         items: ['**Node.js**', '**Express.js**', '**REST API**', '**GraphQL**', 'NestJS', 'Prisma', 'Firebase', '**MongoDB**', '**PostgreSQL**', 'Python', 'Django', 'C# / .NET'],
+         items: ['**Node.js**', '**Express.js**', 'REST API', '**GraphQL**', 'NestJS', 'Prisma', 'Firebase', 'MongoDB', 'PostgreSQL', '**Python**', '**Django**', 'C# / .NET'],
       },
       {
          group: 'AI Tooling',
@@ -49,7 +52,7 @@ export const resume = {
       },
       {
          group: 'Testing',
-         items: ['Vitest', 'React Testing Library', 'Playwright'],
+         items: ['**Vitest**', 'React Testing Library', '**Playwright**'],
       },
       {
          group: 'Tools & Platforms',
@@ -67,9 +70,10 @@ export const resume = {
          logo: '/assets/company/arrivanza.jpg',
          location: 'Finland',
          dates: 'Dec 2026 - Present',
-         stack: ['TypeScript', 'NextJS', 'ReactJS', 'TailwindCSS', 'Python', 'Django', 'Vitest', 'Playwright', 'Figma'],
+         // **item** = highlighted chip: the core frontend skills a recruiter scans for first.
+         stack: ['**ReactJS**', '**NextJS**', '**TypeScript**', '**JavaScript**', 'TailwindCSS','Python', 'Django', 'Vitest', 'Playwright', 'Figma'],
          bullets: [
-            '**Own the frontend** of Arrivanza, a hospitality platform for bookings, guest self check-in and SES Hospedajes reporting, turning a dated, inconsistent interface into a **clean, modern product**.',
+            '**Lead frontend engineering** for Arrivanza, a hospitality platform for bookings, guest self check-in and SES Hospedajes reporting, turning a dated, inconsistent interface into a **clean, modern product**.',
             'Redesigned the **Next.js, React, TypeScript and Tailwind CSS** app end to end, giving every page clean typography, consistent spacing and a polished, modern feel.',
             'Migrated **170+ files off Semantic UI** onto a single Tailwind component library, removing the legacy packages and leaving one consistent design system with a lighter bundle.',
             'Hunted down and fixed **hundreds of UI bugs** across bookings, travellers, properties, admin and reports, from broken layouts and misaligned forms to inconsistent modals and tables.',
@@ -84,7 +88,7 @@ export const resume = {
          logo: '/assets/company/mohonalabs.webp',
          location: 'Bangladesh',
          dates: 'Jul 2026 - Present',
-         stack: ['TypeScript', 'NextJS', 'NestJS', 'GraphQL', 'PostgreSQL', 'React Native', 'Tauri', 'C#', '.NET', 'WPF', 'Three.js'],
+         stack: ['**React Native**', 'TypeScript', 'NextJS', 'NestJS', 'GraphQL', 'PostgreSQL', 'Tauri', 'C#', '.NET', 'WPF', 'Three.js'],
          bullets: [
             'Started **Mohona Labs**, my own independent studio for designing, building and shipping small, privacy-minded software products.',
             'Building **PauseRight**, a break timer shipping on **web, Android and Windows** from one TypeScript monorepo (Next.js, NestJS GraphQL, Postgres, Expo, Tauri).',

@@ -184,7 +184,8 @@ const Nav = () => {
             transition={{ duration: 0.5, ease: 'easeOut' }}
          >
             <a
-               title="Home"
+               data-label="Home"
+               aria-label="Home"
                href={sectionHref('#')}
                onClick={goTo('#')}
                className={onHome && activeNav === '#' ? 'active' : ''}
@@ -192,7 +193,8 @@ const Nav = () => {
                <AiOutlineHome />
             </a>
             <a
-               title="About Me"
+               data-label="About Me"
+               aria-label="About Me"
                href={sectionHref('#about')}
                onClick={goTo('#about')}
                className={onHome && activeNav === '#about' ? 'active' : ''}
@@ -200,7 +202,8 @@ const Nav = () => {
                <AiOutlineUser />
             </a>
             <a
-               title="Experience"
+               data-label="Experience"
+               aria-label="Experience"
                href={sectionHref('#experience')}
                onClick={goTo('#experience')}
                className={onHome && activeNav === '#experience' ? 'active' : ''}
@@ -208,7 +211,8 @@ const Nav = () => {
                <AiOutlineRocket />
             </a>
             <a
-               title="Skills"
+               data-label="Skills"
+               aria-label="Skills"
                href={sectionHref('#skills0')}
                onClick={goTo('#skills0')}
                className={onHome && activeNav === '#skills0' ? 'active' : ''}
@@ -216,7 +220,8 @@ const Nav = () => {
                <BiBook />
             </a>
             <a
-               title="Portfolio"
+               data-label="Portfolio"
+               aria-label="Portfolio"
                href={sectionHref('#portfolio')}
                onClick={goTo('#portfolio')}
                className={onHome && activeNav === '#portfolio' ? 'active' : ''}
@@ -224,7 +229,8 @@ const Nav = () => {
                <RiServiceFill />
             </a>
             <a
-               title="Contact"
+               data-label="Contact"
+               aria-label="Contact"
                href={sectionHref('#contact')}
                onClick={goTo('#contact')}
                className={onHome && activeNav === '#contact' ? 'active' : ''}
@@ -233,7 +239,7 @@ const Nav = () => {
             </a>
             {/* Resume opens the /resume viewer in a new tab, like the CTA button,
                 so the visitor keeps their place on the portfolio. */}
-            <a href="/resume" title="Resume" target="_blank" rel="noreferrer">
+            <a href="/resume" data-label="Resume" aria-label="Resume" target="_blank" rel="noreferrer">
                <FiFileText />
             </a>
             {/*
@@ -244,7 +250,8 @@ const Nav = () => {
             */}
             <Link
                href="/blog"
-               title="Blog"
+               data-label="Blog"
+               aria-label="Blog"
                target="_blank"
                rel="noreferrer"
                className={pathname === '/blog' ? 'active' : ''}

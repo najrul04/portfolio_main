@@ -205,3 +205,31 @@
     height: 2.75rem;
   }
 }
+
+/* Instant hover labels for the dock icons. WHY not the title attribute: the
+   browser waits ~1s before showing a native tooltip. data-label + ::after
+   shows the name right away (keyboard focus too). */
+.dock_nav a[data-label]::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 0.6rem);
+  left: 50%;
+  transform: translate(-50%, 4px);
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-full);
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.5);
+  color: var(--color-white);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.08s ease, transform 0.08s ease;
+}
+
+.dock_nav a[data-label]:hover::after,
+.dock_nav a[data-label]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
