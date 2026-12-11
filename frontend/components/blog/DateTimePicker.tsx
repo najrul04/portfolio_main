@@ -1,7 +1,15 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { AiOutlineCalendar, AiOutlineLeft, AiOutlineRight, AiOutlineUp, AiOutlineDown } from 'react-icons/ai';
+import {
+   AiOutlineCalendar,
+   AiOutlineLeft,
+   AiOutlineRight,
+   AiOutlineUp,
+   AiOutlineDown,
+   AiOutlineDoubleLeft,
+   AiOutlineDoubleRight,
+} from 'react-icons/ai';
 
 // Themed replacement for <input type="datetime-local">.
 // WHY custom: the browser's native calendar/clock popup can't be styled, so it
@@ -16,6 +24,9 @@ interface DateTimePickerProps {
    invalid?: boolean;
    describedBy?: string;
    disabled?: boolean;
+   // 'future' (default) for scheduling: past days are greyed out.
+   // 'past' for backdating a post first shared elsewhere: future days are.
+   direction?: 'future' | 'past';
 }
 
 interface Parts {
@@ -59,12 +70,21 @@ const toDate = (p: Parts): Date => new Date(p.year, p.month, p.day, p.hours, p.m
 const sameDay = (a: Date, b: Date): boolean =>
    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-// "in 3 hours", "in 2 days", "45 minutes ago". Rounds to the largest whole unit.
+// "in 3 hours", "in 2 days", "10 months ago". Rounds to the largest whole unit.
 const relative = (target: Date, now: Date): string => {
    const diffMin = Math.round((target.getTime() - now.getTime()) / 60000);
    const abs = Math.abs(diffMin);
+   const days = abs / 1440;
    const [n, unit] =
-      abs < 60 ? [abs, 'minute'] : abs < 60 * 24 ? [Math.round(abs / 60), 'hour'] : [Math.round(abs / 1440), 'day'];
+      abs < 60
+         ? [abs, 'minute']
+         : abs < 60 * 24
+           ? [Math.round(abs / 60), 'hour']
+           : days < 45
+             ? [Math.round(days), 'day']
+             : days < 548
+               ? [Math.round(days / 30.44), 'month']
+               : [Math.round(days / 365.25), 'year'];
    const text = `${n} ${unit}${n === 1 ? '' : 's'}`;
    return diffMin >= 0 ? `in ${text}` : `${text} ago`;
 };
@@ -88,11 +108,33 @@ const presets = (now: Date): { label: string; date: Date }[] => {
    ];
 };
 
+// Quick picks when backdating: common "how long ago" jumps, at 9 AM.
+const pastPresets = (now: Date): { label: string; date: Date }[] => {
+   const ago = (months: number) =>
+      new Date(now.getFullYear(), now.getMonth() - months, now.getDate(), DEFAULT_HOUR, 0);
+   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, DEFAULT_HOUR, 0);
+   return [
+      { label: 'Yesterday', date: yesterday },
+      { label: '1 month ago', date: ago(1) },
+      { label: '6 months ago', date: ago(6) },
+      { label: '1 year ago', date: ago(12) },
+   ];
+};
+
 const longDate = (d: Date): string =>
    d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 const shortTime = (d: Date): string => d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, disabled = false }: DateTimePickerProps) => {
+const DateTimePicker = ({
+   id,
+   value,
+   onChange,
+   invalid = false,
+   describedBy,
+   disabled = false,
+   direction = 'future',
+}: DateTimePickerProps) => {
+   const backdating = direction === 'past';
    const parts = parse(value);
    const selected = parts ? toDate(parts) : null;
    const [open, setOpen] = useState(false);
@@ -193,7 +235,13 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
       // Keep the chosen time; with none yet, use 9 AM (or the next hour if that's already past today).
       let hours = parts?.hours ?? DEFAULT_HOUR;
       let minutes = parts?.minutes ?? 0;
-      if (!parts && sameDay(d, now) && now.getHours() >= DEFAULT_HOUR) {
+      if (backdating) {
+         // Today at 9 AM can still be ahead of now; use the current hour then.
+         if (!parts && sameDay(d, now) && now.getHours() < DEFAULT_HOUR) {
+            hours = now.getHours();
+            minutes = 0;
+         }
+      } else if (!parts && sameDay(d, now) && now.getHours() >= DEFAULT_HOUR) {
          hours = Math.min(now.getHours() + 1, 23);
          minutes = 0;
       }
@@ -233,6 +281,9 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
       year: 'numeric',
    });
    const isPast = !!selected && selected.getTime() <= now.getTime();
+   // The picked time is on the wrong side of now for this picker.
+   const wrongSide = !!selected && (backdating ? !isPast : isPast);
+   const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 
    return (
       <div className={`dtp ${open ? 'is-open' : ''}`} ref={rootRef}>
@@ -269,7 +320,7 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
                aria-label="Choose publish date and time"
             >
                <div className="dtp_presets">
-                  {presets(now).map((p) => (
+                  {(backdating ? pastPresets(now) : presets(now)).map((p) => (
                      <button
                         key={p.label}
                         type="button"
@@ -285,6 +336,10 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
                </div>
 
                <div className="dtp_head">
+                  {/* Year jumps: backdating 10+ months by single months is tedious. */}
+                  <button type="button" className="dtp_nav" onClick={() => shiftMonth(-12)} aria-label="Previous year">
+                     <AiOutlineDoubleLeft />
+                  </button>
                   <button type="button" className="dtp_nav" onClick={() => shiftMonth(-1)} aria-label="Previous month">
                      <AiOutlineLeft />
                   </button>
@@ -293,6 +348,9 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
                   </span>
                   <button type="button" className="dtp_nav" onClick={() => shiftMonth(1)} aria-label="Next month">
                      <AiOutlineRight />
+                  </button>
+                  <button type="button" className="dtp_nav" onClick={() => shiftMonth(12)} aria-label="Next year">
+                     <AiOutlineDoubleRight />
                   </button>
                </div>
 
@@ -304,7 +362,8 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
                   ))}
                   {cells.map((d) => {
                      const outside = d.getMonth() !== view.month;
-                     const past = d < startOfToday;
+                     // Scheduling only makes sense forward in time, backdating backward.
+                     const blocked = backdating ? d >= endOfToday : d < startOfToday;
                      const isSel = !!selected && sameDay(d, selected);
                      const isToday = sameDay(d, now);
                      return (
@@ -320,8 +379,7 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
                               .filter(Boolean)
                               .join(' ')}
                            onClick={() => pickDay(d)}
-                           // WHY disabled: scheduling only makes sense forward in time.
-                           disabled={past}
+                           disabled={blocked}
                            aria-pressed={isSel}
                            aria-label={longDate(d)}
                         >
@@ -392,12 +450,16 @@ const DateTimePicker = ({ id, value, onChange, invalid = false, describedBy, dis
                </div>
 
                <div className="dtp_foot">
-                  <span className={`dtp_summary ${isPast ? 'is-past' : ''}`} role="status">
-                     {selected
-                        ? isPast
-                           ? 'That time has passed. Pick a later one.'
-                           : `Goes live ${relative(selected, now)}`
-                        : 'No time picked yet'}
+                  <span className={`dtp_summary ${wrongSide ? 'is-past' : ''}`} role="status">
+                     {!selected
+                        ? 'No time picked yet'
+                        : backdating
+                          ? wrongSide
+                             ? "That's in the future. Pick an earlier time."
+                             : `Shows as posted ${relative(selected, now)}`
+                          : wrongSide
+                            ? 'That time has passed. Pick a later one.'
+                            : `Goes live ${relative(selected, now)}`}
                   </span>
                   <div className="dtp_foot_actions">
                      {selected && (

@@ -345,6 +345,14 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-12**: **Backdated posts ("Earlier date").** A 4th Visibility option in the editor
+  (`PostForm.tsx`) for posts first shared elsewhere: live now, but `publishedAt` is the past date
+  picked, so the post sorts among older ones on /blog, Latest writing and the admin list (the
+  server already accepted a past `publishedAt`). `DateTimePicker` gained `direction="past"`
+  (future days disabled, "Yesterday / 1 month / 6 months / 1 year ago" presets, "Shows as posted
+  10 months ago" summary), plus year-jump arrows and month/year wording in its relative time.
+  Editing a live post and picking Earlier date starts from its current date. Note: the post
+  number (#) is still creation order, so a backdated post keeps the next number.
 - **2026-12-12**: **/blog loads 8 posts, then the next 8 as you scroll.** Page-number buttons
   replaced by infinite scroll in `app/blog/page.tsx`: same paged `posts` query (perPage 8), batches
   accumulate in state (page 1 replaces, later pages append, deduped by id), and an

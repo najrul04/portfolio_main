@@ -70,8 +70,10 @@ export interface PostFormValues {
    publishedAt: string | null;
 }
 
-// Draft = hidden, Publish now = live immediately, Schedule = live at a chosen time.
-type PublishMode = 'draft' | 'now' | 'schedule';
+// Draft = hidden, Publish now = live immediately, Schedule = live at a chosen
+// future time, Earlier date = live now but dated in the past (a post first
+// shared elsewhere, e.g. LinkedIn months ago), so it sits in date order.
+type PublishMode = 'draft' | 'now' | 'schedule' | 'past';
 
 interface PostDraft {
    title: string;
@@ -84,7 +86,9 @@ interface PostDraft {
    tags: string; // comma-separated string in the form, split on submit
    content: string;
    mode: PublishMode;
-   scheduleAt: string; // datetime-local value "YYYY-MM-DDTHH:mm" in the browser's timezone
+   // "YYYY-MM-DDTHH:mm" in the browser's timezone. The chosen time for both
+   // Schedule (future) and Earlier date (past); only one is shown at a time.
+   scheduleAt: string;
 }
 
 interface PostFormProps {
@@ -116,7 +120,7 @@ const emptyDraft: PostDraft = {
 };
 
 const DRAFT_FIELDS = Object.keys(emptyDraft) as (keyof PostDraft)[];
-const PUBLISH_MODES: PublishMode[] = ['draft', 'now', 'schedule'];
+const PUBLISH_MODES: PublishMode[] = ['draft', 'now', 'schedule', 'past'];
 
 // <input type="datetime-local"> works in local wall-clock time with no zone,
 // so convert by hand: ISO instant -> local "YYYY-MM-DDTHH:mm".
@@ -137,6 +141,11 @@ const PUBLISH_OPTIONS: { mode: PublishMode; label: string; help: string }[] = [
    { mode: 'draft', label: 'Draft', help: 'Visible only to you.' },
    { mode: 'now', label: 'Publish now', help: 'Live on the blog as soon as you save.' },
    { mode: 'schedule', label: 'Schedule', help: 'Goes live automatically at the time you pick.' },
+   {
+      mode: 'past',
+      label: 'Earlier date',
+      help: 'Live now, dated in the past. For posts first shared elsewhere.',
+   },
 ];
 
 // Convert a stored post (from GraphQL) → form-friendly draft.
@@ -400,7 +409,21 @@ const PostForm = ({
 
    const setMode = (mode: PublishMode) => {
       setScheduleError(null);
-      setDraft((prev) => ({ ...prev, mode }));
+      setDraft((prev) => {
+         // The time field is shared by Schedule and Earlier date; drop a value
+         // that's on the wrong side of now for the new mode.
+         let scheduleAt = prev.scheduleAt;
+         const at = scheduleAt ? new Date(scheduleAt).getTime() : NaN;
+         if (mode === 'schedule' && !(at > Date.now())) scheduleAt = '';
+         if (mode === 'past') {
+            if (!(at <= Date.now())) scheduleAt = '';
+            // Editing a live post: start from its current date.
+            if (!scheduleAt && initial?.published && initial.publishedAt && !isFuture(initial.publishedAt)) {
+               scheduleAt = toLocalInput(new Date(initial.publishedAt));
+            }
+         }
+         return { ...prev, mode, scheduleAt };
+      });
    };
 
    // Enter in the single-line-looking title/subtitle moves on instead of
@@ -471,6 +494,20 @@ const PostForm = ({
          }
          if (at.getTime() <= Date.now()) {
             const msg = 'That time has already passed. Pick a future time or choose Publish now.';
+            setScheduleError(msg);
+            return failOn(msg, 'post_form_schedule_input', true);
+         }
+         publishedAt = at.toISOString();
+      }
+      if (draft.mode === 'past') {
+         const at = draft.scheduleAt ? new Date(draft.scheduleAt) : null;
+         if (!at || Number.isNaN(at.getTime())) {
+            const msg = 'Pick the date it was first posted.';
+            setScheduleError(msg);
+            return failOn(msg, 'post_form_schedule_input', true);
+         }
+         if (at.getTime() > Date.now()) {
+            const msg = "That date is in the future. Pick an earlier one, or choose Schedule.";
             setScheduleError(msg);
             return failOn(msg, 'post_form_schedule_input', true);
          }
@@ -553,7 +590,7 @@ const PostForm = ({
    const modeLabel = PUBLISH_OPTIONS.find((o) => o.mode === draft.mode)?.label ?? '';
    const tags = parseTags(draft.tags);
    const previewDate =
-      draft.mode === 'schedule' && draft.scheduleAt
+      (draft.mode === 'schedule' || draft.mode === 'past') && draft.scheduleAt
          ? new Date(draft.scheduleAt)
          : initial?.publishedAt && wasLive
            ? new Date(initial.publishedAt)
@@ -789,11 +826,13 @@ const PostForm = ({
                         ))}
                      </div>
 
-                     {draft.mode === 'schedule' && (
+                     {(draft.mode === 'schedule' || draft.mode === 'past') && (
                         // The label wraps only the text and the input so the hint and error are
                         // announced as the input's description (aria-describedby), not its name.
                         <div className="blog_field post_form_schedule">
-                           <label htmlFor="post_form_schedule_input">Publish at</label>
+                           <label htmlFor="post_form_schedule_input">
+                              {draft.mode === 'past' ? 'Originally posted on' : 'Publish at'}
+                           </label>
                            <DateTimePicker
                               id="post_form_schedule_input"
                               value={draft.scheduleAt}
@@ -804,6 +843,7 @@ const PostForm = ({
                               }}
                               invalid={!!scheduleError}
                               disabled={submitting}
+                              direction={draft.mode === 'past' ? 'past' : 'future'}
                               describedBy={
                                  scheduleError
                                     ? 'post_form_schedule_hint post_form_schedule_error'
@@ -811,7 +851,9 @@ const PostForm = ({
                               }
                            />
                            <small id="post_form_schedule_hint" className="text-light post_form_help">
-                              Time is in your timezone ({timeZone}). The post appears on the blog automatically once this time passes.
+                              {draft.mode === 'past'
+                                 ? `Time is in your timezone (${timeZone}). The post goes live now but shows this date, and sits among your older posts by date.`
+                                 : `Time is in your timezone (${timeZone}). The post appears on the blog automatically once this time passes.`}
                            </small>
                            {scheduleError && (
                               <small id="post_form_schedule_error" className="post_form_error" role="alert">
