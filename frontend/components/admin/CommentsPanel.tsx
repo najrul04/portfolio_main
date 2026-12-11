@@ -6,6 +6,7 @@ import { useMutation, useQuery } from '@apollo/client';
 import { AiOutlineDelete } from 'react-icons/ai';
 import { ADMIN_COMMENTS } from '@/lib/graphql/queries';
 import { DELETE_COMMENT } from '@/lib/graphql/mutations';
+import { useDialog } from '@/components/ui/DialogProvider';
 
 interface AdminComment {
    id: string;
@@ -41,6 +42,7 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 // Recent comments across every post, newest first. Comments go live without
 // approval, so this view is for clean-up: read, jump to the post, delete.
 const CommentsPanel = () => {
+   const { confirm, notify } = useDialog();
    const [query, setQuery] = useState('');
    const { data, loading, error } = useQuery<AdminCommentsResult>(ADMIN_COMMENTS, {
       variables: { limit: COMMENT_LIMIT },
@@ -61,12 +63,16 @@ const CommentsPanel = () => {
       : all;
 
    const handleDelete = async (c: AdminComment) => {
-      if (!window.confirm(`Delete the comment from ${c.name}? This cannot be undone.`)) return;
+      const ok = await confirm({
+         title: `Delete ${c.name}'s comment?`,
+         message: 'It will disappear from the post. This cannot be undone.',
+      });
+      if (!ok) return;
       try {
          const result = await deleteComment({ variables: { id: c.id } });
-         if (result.errors?.length) window.alert(`Couldn't delete: ${result.errors[0].message}`);
+         if (result.errors?.length) void notify({ title: "Couldn't delete", message: result.errors[0].message });
       } catch (err) {
-         window.alert(`Couldn't delete: ${errorText(err)}`);
+         void notify({ title: "Couldn't delete", message: errorText(err) });
       }
    };
 

@@ -278,6 +278,11 @@
    width: 11rem;
 }
 
+/* "Shared on": the platform logo button (or a dashed + when not shared). */
+.admin_col_platform {
+   width: 7rem;
+}
+
 /* Dates stay on one line ("Dec 1, 9:00 PM"); the relative hint sits under it. */
 .admin_date_main {
    white-space: nowrap;
@@ -378,6 +383,7 @@
    }
 
    .admin_col_status,
+   .admin_col_platform,
    .admin_col_date,
    .admin_col_actions {
       width: auto;

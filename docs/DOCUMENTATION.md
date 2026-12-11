@@ -345,6 +345,62 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-12**: **Post groups (topic series).** New `PostGroup` table (key, name, sortOrder;
+  "Group" is an SQL keyword) and `Post.groupId` (ON DELETE SET NULL), migration
+  `20261212140000_post_groups`. One group per post; tags stay for keywords. Editor picker
+  (`components/blog/GroupPicker.tsx`): None / each group / "+ New group" (admin-only
+  `createGroup`), x removes one (`deleteGroup`, posts become ungrouped). Public `groups` query
+  returns `postCount` of live posts; /blog shows group tabs (All, then groups with published posts)
+  above the search, filters with `posts(group: key)`, and keeps the choice in `?group=` so a group
+  can be linked to (the post page's group label links there). Cards, Latest writing and the admin
+  list show the group as a small uppercase label.
+  /blog also shows the total number of published posts as a badge next to the title (and on the
+  All tab), from a tiny `POST_TOTAL` query, plus "3 of 12 posts" while a search or filter is on.
+- **2026-12-12**: **Backdated posts ("Earlier date").** A 4th Visibility option in the editor
+  (`PostForm.tsx`) for posts first shared elsewhere: live now, but `publishedAt` is the past date
+  picked, so the post sorts among older ones on /blog, Latest writing and the admin list (the
+  server already accepted a past `publishedAt`). `DateTimePicker` gained `direction="past"`
+  (future days disabled, "Yesterday / 1 month / 6 months / 1 year ago" presets, "Shows as posted
+  10 months ago" summary), plus year-jump arrows and month/year wording in its relative time.
+  Editing a live post and picking Earlier date starts from its current date. Note: the post
+  number (#) is still creation order, so a backdated post keeps the next number.
+- **2026-12-12**: **/blog loads 8 posts, then the next 8 as you scroll.** Page-number buttons
+  replaced by infinite scroll in `app/blog/page.tsx`: same paged `posts` query (perPage 8), batches
+  accumulate in state (page 1 replaces, later pages append, deduped by id), and an
+  IntersectionObserver sentinel 200px below the list asks for the next page. Skeleton cards show
+  while a batch loads; search, tag and platform filters reset to page 1. `Pagination.tsx` is no
+  longer used by /blog.
+- **2026-12-12**: **Themed popups instead of the browser's.** `components/ui/DialogProvider.tsx`
+  (mounted in `app/providers.tsx`) gives every page `useDialog()` with `confirm()` and `notify()`,
+  both promise-based. Replaces every `window.confirm`/`window.alert` (post, comment, testimonial and
+  platform deletes, discard changes, upload and save errors). Cancel is focused on destructive
+  dialogs so a stray Enter never deletes; Esc and clicking outside cancel. Styles in
+  `styles/sections/app-dialog.css`. The admin post list also gained a "Shared on" column:
+  just the platform logo (the site's own logo, `components/blog/SiteLogo.tsx` from
+  `app/icon.svg`, when the post is only on the blog; amber dot when there is no link yet). Clicking
+  it opens a menu (`components/admin/PlatformCell.tsx`) to pick the platform and paste the link,
+  saved by the admin-only `setPostPlatform(id, platformId, sourceUrl)` mutation without opening
+  the editor.
+- **2026-12-12**: **Admin notification bell.** A bell in the admin header
+  (`components/admin/NotificationBell.tsx`) shows a red count of new likes/reactions and visitor
+  comments, and opens a list (who, what, which post, when; each links to the post). New admin-only
+  `adminActivity(limit)` query merges the newest comments (own replies excluded) and reactions
+  (by `updatedAt`, so a changed reaction counts). No notifications table: the feed is built from
+  existing rows, and "read up to" is stored in the admin's browser (`admin_activity_seen_at`).
+  Polls every 60s while the admin is open.
+- **2026-12-12**: **Blog platforms (LinkedIn, LinkedIn newsletter, Substack, plus your own).**
+  New `Platform` table (key, name, optional uploaded `logoUrl`, sortOrder), seeded with linkedin,
+  linkedin-newsletter and substack; `Post.platformId` links to it (ON DELETE SET NULL). Migrations
+  `20261212120000_add_post_platform` (first try, an enum) and `20261212130000_platforms_table`
+  (moves to the table and drops the enum). Picked in the editor's "Shared on" logo buttons
+  (`components/blog/PlatformPicker.tsx`), not guessed from the link, because Substack can use a
+  custom domain and a LinkedIn post and newsletter share a host; pasting a recognisable link
+  pre-selects one. "+ Add platform" (name + optional logo) calls admin-only `createPlatform`; the
+  x on a chip calls `deletePlatform`. Public `platforms` query feeds the /blog filter buttons
+  (`posts(platform: key)`), so new platforms appear there and on cards with no deploy. Built-in
+  icons live in `lib/platforms.ts`, uploaded logos render via `PlatformLogo`; brand colours are
+  tokens. Cards show one line of tags: at most 2 (+N for the rest), each cut at 30 characters with "..."
+  (`truncateText` in `lib/blogText.ts`). LinkedIn imports are linked to the linkedin platform.
 - **2026-12-12**: **Reactions, comments and Share on blog cards.** /blog and the home page's Latest
   writing cards show the top reaction emojis stacked with the total, plus the comment count
   (`components/blog/CardEngagement.tsx`), and a Share button (`CardShareButton.tsx`: native share

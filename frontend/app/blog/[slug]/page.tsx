@@ -3,10 +3,13 @@
 import { lazy, Suspense } from 'react';
 import { useQuery } from '@apollo/client';
 import { useRouter, useParams } from 'next/navigation';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { AiOutlineArrowLeft } from 'react-icons/ai';
 import { POST_BY_SLUG } from '@/lib/graphql/queries';
 import SourceBadge from '@/components/blog/SourceBadge';
+import PlatformBadge from '@/components/blog/PlatformBadge';
+import type { Platform } from '@/lib/platforms';
 import CoverImage from '@/components/blog/CoverImage';
 import PostVideo from '@/components/blog/PostVideo';
 import PostFooter from '@/components/blog/PostFooter';
@@ -24,6 +27,8 @@ interface Post {
    coverImage: string | null;
    coverVideo: string | null;
    sourceUrl: string | null;
+   platform: Platform | null;
+   group: { key: string; name: string } | null;
    tags: string[] | null;
    publishedAt: string | null;
    createdAt: string;
@@ -86,6 +91,12 @@ const BlogPost = () => {
                   transition={{ duration: 0.35, ease: 'easeOut' }}
                >
                   <div className="blog_view_meta">
+                     {post.group && (
+                        // Opens /blog filtered to this group.
+                        <Link href={`/blog?group=${post.group.key}`} className="blog_card_group blog_card_group--link">
+                           {post.group.name}
+                        </Link>
+                     )}
                      <span>{formatDate(post.publishedAt ?? post.createdAt)}</span>
                      {post.tags && post.tags.length > 0 && (
                         <div className="blog_tags">
@@ -96,8 +107,16 @@ const BlogPost = () => {
                            ))}
                         </div>
                      )}
-                     {post.sourceUrl && (
-                        <SourceBadge url={post.sourceUrl} className="blog_source_link--inline" />
+                     {post.platform ? (
+                        <PlatformBadge
+                           platform={post.platform}
+                           url={post.sourceUrl}
+                           className="platform_badge--inline"
+                        />
+                     ) : (
+                        post.sourceUrl && (
+                           <SourceBadge url={post.sourceUrl} className="blog_source_link--inline" />
+                        )
                      )}
                   </div>
                   {post.coverVideo ? (

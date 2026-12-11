@@ -277,6 +277,10 @@ export const importLinkedInShares = async (
    let skippedDuplicates = 0;
 
    const now = new Date();
+   // Imported posts are tagged LinkedIn (null if that platform was deleted).
+   const linkedInPlatformId =
+      (await prisma.platform.findUnique({ where: { key: 'linkedin' }, select: { id: true } }))?.id ??
+      null;
    const toCreate: {
       number: number;
       title: string;
@@ -284,6 +288,7 @@ export const importLinkedInShares = async (
       content: string;
       excerpt: string;
       sourceUrl: string;
+      platformId: string | null;
       tags: string[];
       published: boolean;
       publishedAt: Date | null;
@@ -313,6 +318,7 @@ export const importLinkedInShares = async (
          content: toMarkdown(share.commentary, share.sharedUrl),
          excerpt: buildExcerpt(share.commentary),
          sourceUrl: share.shareLink,
+         platformId: linkedInPlatformId,
          tags,
          published: options.publish,
          // WHY the original date: imported posts keep their LinkedIn date as

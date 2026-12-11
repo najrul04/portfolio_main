@@ -15,9 +15,12 @@ export const typeDefs = `#graphql
     coverImage: String
     # Optional video shown at the top of the post. coverImage is its thumbnail.
     coverVideo: String
-    # Optional link to the original social post (LinkedIn/FB/Instagram…).
-    # The frontend derives the platform logo from the URL's hostname.
+    # Optional link to the post on another site (LinkedIn, Substack, ...).
     sourceUrl: String
+    # Where the post was also published (card logo + /blog filter).
+    platform: Platform
+    # Topic group / series (/blog group filter, card label).
+    group: PostGroup
     # Computed field: prefers the explicit coverImage, else the first image found
     # inside the markdown content. Lets the list view show a thumbnail without
     # the author having to set a cover separately.
@@ -44,6 +47,31 @@ export const typeDefs = `#graphql
     topReactions: [ReactionType!]!
     # The given visitor's reaction on this post, or null.
     myReaction(visitorId: String): ReactionType
+  }
+
+  # A site a blog post can also be published on. The admin can add more.
+  type Platform {
+    id: ID!
+    # URL-safe name; the /blog filter uses it.
+    key: String!
+    name: String!
+    # Uploaded logo; null for the built-in ones (the frontend has their icons).
+    logoUrl: String
+  }
+
+  # A topic group / series posts can belong to (AI Engineering, ...).
+  type PostGroup {
+    id: ID!
+    # URL-safe name; the /blog filter uses it.
+    key: String!
+    name: String!
+    # Published, already-live posts in the group (scheduled/drafts excluded).
+    postCount: Int!
+  }
+
+  input PlatformInput {
+    name: String!
+    logoUrl: String
   }
 
   # LinkedIn-style reactions.
@@ -97,6 +125,27 @@ export const typeDefs = `#graphql
     postPublished: Boolean!
   }
 
+  # One visitor action for the admin notification bell.
+  enum ActivityKind {
+    COMMENT
+    REACTION
+  }
+
+  type ActivityItem {
+    # Prefixed with the kind ("comment:<id>" / "reaction:<id>"), unique across both.
+    id: ID!
+    kind: ActivityKind!
+    # ISO time of the action (a changed reaction counts as new).
+    at: String!
+    postTitle: String!
+    postSlug: String!
+    # COMMENT only.
+    name: String
+    body: String
+    # REACTION only.
+    reaction: ReactionType
+  }
+
   input CommentInput {
     postId: ID!
     # Optional: blank shows as "Guest" (visitors skip the name field).
@@ -134,6 +183,8 @@ export const typeDefs = `#graphql
     coverImage: String
     coverVideo: String
     sourceUrl: String
+    platformId: ID
+    groupId: ID
     tags: [String!]!
     published: Boolean
     # Optional ISO timestamp, used only when published is true.
@@ -204,7 +255,11 @@ export const typeDefs = `#graphql
     # Defaults: page 1, 10 per page. Caller can override via variables.
     # tag: exact tag match (DB-side, Postgres array 'has').
     # search: case-insensitive substring match on title/excerpt (DB-side).
-    posts(page: Int, perPage: Int, tag: String, search: String): PostsPage!
+    posts(page: Int, perPage: Int, tag: String, search: String, platform: String, group: String): PostsPage!
+    # Groups in display order (admin picker; /blog shows those with posts).
+    groups: [PostGroup!]!
+    # Platforms for the /blog filter and the admin picker, in display order.
+    platforms: [Platform!]!
     # Public — distinct tags across live posts, for the filter dropdown.
     tags: [String!]!
     # Public — single live post by slug (drafts and scheduled posts: null)
@@ -224,6 +279,8 @@ export const typeDefs = `#graphql
     comments(postId: ID!): [Comment!]!
     # Admin only — newest comments across all posts (default 50, max 200).
     adminComments(limit: Int): [AdminComment!]!
+    # Admin only: newest visitor comments and reactions across all posts.
+    adminActivity(limit: Int): [ActivityItem!]!
   }
 
   type Mutation {
@@ -253,5 +310,16 @@ export const typeDefs = `#graphql
     addComment(input: CommentInput!): Comment!
     # Admin only.
     deleteComment(id: ID!): Boolean!
+
+    # Admin only. Deleting a platform unlinks its posts (they keep everything else).
+    createPlatform(input: PlatformInput!): Platform!
+    deletePlatform(id: ID!): Boolean!
+
+    # Admin only. Deleting a group ungroups its posts (nothing else changes).
+    createGroup(name: String!): PostGroup!
+    deleteGroup(id: ID!): Boolean!
+    # Admin only. Quick edit from the post list: set (or clear, with null)
+    # where a post is shared and the link there, without touching anything else.
+    setPostPlatform(id: ID!, platformId: ID, sourceUrl: String): Post!
   }
 `;

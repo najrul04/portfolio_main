@@ -16,3 +16,6 @@ export { GlassTilt } from './GlassTilt';
 export { Spinner } from './Spinner';
 export { EmptyState } from './EmptyState';
 export { ErrorMessage } from './ErrorMessage';
+
+export { DialogProvider, useDialog } from './DialogProvider';
+export type { ConfirmOptions, NotifyOptions } from './DialogProvider';
