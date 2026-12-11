@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { useMutation } from '@apollo/client';
 import { AiOutlineClose, AiOutlinePlus, AiOutlineUpload } from 'react-icons/ai';
 import PlatformLogo from './PlatformLogo';
+import SiteLogo from './SiteLogo';
 import { useDialog } from '@/components/ui/DialogProvider';
 import { CREATE_PLATFORM, DELETE_PLATFORM } from '@/lib/graphql/mutations';
 import { platformTone, type Platform } from '@/lib/platforms';
@@ -97,6 +98,7 @@ const PlatformPicker = ({ platforms, value, onChange, disabled = false }: Platfo
                onClick={() => onChange('')}
                disabled={disabled}
             >
+               <SiteLogo />
                Only here
             </button>
             {platforms.map((p) => (

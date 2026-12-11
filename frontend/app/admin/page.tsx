@@ -44,6 +44,7 @@ interface AdminPost {
    thumbnailUrl: string | null;
    tags: string[] | null;
    platform: Platform | null;
+   group: { name: string } | null;
    sourceUrl: string | null;
    published: boolean;
    publishedAt: string | null;
@@ -614,7 +615,10 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                                     >
                                        {post.title}
                                     </button>
-                                    <div className="admin_post_slug text-light">/{post.slug}</div>
+                                    <div className="admin_post_slug text-light">
+                                       {post.group && <span className="blog_card_group">{post.group.name}</span>}
+                                       /{post.slug}
+                                    </div>
                                  </div>
                               </div>
                            </td>

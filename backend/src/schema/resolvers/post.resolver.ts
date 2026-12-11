@@ -15,6 +15,7 @@ interface PostInput {
    coverVideo?: string | null;
    sourceUrl?: string | null;
    platformId?: string | null;
+   groupId?: string | null;
    tags: string[];
    published?: boolean | null;
    // ISO string. Only meaningful when the post ends up published.
@@ -68,6 +69,7 @@ export const serializePost = <T extends Post>(post: T) => ({
 const withCounts = {
    _count: { select: { reactions: true, comments: true } },
    platform: true,
+   group: true,
 } as const;
 
 // Pulls the first markdown image URL out of a post body.
@@ -110,6 +112,7 @@ export const postResolvers = {
             tag?: string | null;
             search?: string | null;
             platform?: string | null; // platform key
+            group?: string | null; // group key
          },
          ctx: GraphQLContext
       ) => {
@@ -128,6 +131,7 @@ export const postResolvers = {
             ...livePostWhere(),
             ...(tag ? { tags: { has: tag } } : {}),
             ...(args.platform ? { platform: { key: args.platform } } : {}),
+            ...(args.group ? { group: { key: args.group } } : {}),
             ...(search
                ? {
                     OR: [
@@ -229,6 +233,7 @@ export const postResolvers = {
                coverVideo: input.coverVideo?.trim() || null,
                sourceUrl: input.sourceUrl?.trim() || null,
                platformId: input.platformId || null,
+               groupId: input.groupId || null,
                tags: normalizeTags(input.tags),
                published,
                publishedAt,
@@ -266,6 +271,7 @@ export const postResolvers = {
                coverVideo: input.coverVideo?.trim() || null,
                sourceUrl: input.sourceUrl?.trim() || null,
                platformId: input.platformId || null,
+               groupId: input.groupId || null,
                tags: normalizeTags(input.tags),
                // `?? undefined` so omitting `published` leaves it untouched
                // (passing null would clear it, which we don't want).

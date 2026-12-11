@@ -3,6 +3,7 @@
 import { lazy, Suspense } from 'react';
 import { useQuery } from '@apollo/client';
 import { useRouter, useParams } from 'next/navigation';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { AiOutlineArrowLeft } from 'react-icons/ai';
 import { POST_BY_SLUG } from '@/lib/graphql/queries';
@@ -27,6 +28,7 @@ interface Post {
    coverVideo: string | null;
    sourceUrl: string | null;
    platform: Platform | null;
+   group: { key: string; name: string } | null;
    tags: string[] | null;
    publishedAt: string | null;
    createdAt: string;
@@ -89,6 +91,12 @@ const BlogPost = () => {
                   transition={{ duration: 0.35, ease: 'easeOut' }}
                >
                   <div className="blog_view_meta">
+                     {post.group && (
+                        // Opens /blog filtered to this group.
+                        <Link href={`/blog?group=${post.group.key}`} className="blog_card_group blog_card_group--link">
+                           {post.group.name}
+                        </Link>
+                     )}
                      <span>{formatDate(post.publishedAt ?? post.createdAt)}</span>
                      {post.tags && post.tags.length > 0 && (
                         <div className="blog_tags">

@@ -382,13 +382,38 @@ a.platform_badge:focus-visible {
    --platform-color: var(--color-brand-substack);
 }
 
+/* Blog-only post: the site's own logo, in the accent colour. */
 .platform_cell_btn--empty {
-   --platform-color: var(--color-light);
+   --platform-color: var(--color-primary);
+   padding: 0.2rem;
+}
+
+/* Site logo (an <img>, so it is sized here rather than by font-size). */
+.site_logo {
+   width: 1em;
+   height: 1em;
+   flex-shrink: 0;
+   display: block;
+}
+
+.platform_cell_btn--empty .site_logo {
+   width: 100%;
+   height: 100%;
+}
+
+.platform_chip .site_logo {
+   width: 1.1rem;
+   height: 1.1rem;
+}
+
+.platform_cell_option_logo--site {
    background: transparent;
-   border-style: dashed;
-   border-color: rgba(255, 255, 255, 0.22);
-   font-size: 0.9rem;
-   opacity: 0.7;
+   padding: 0;
+}
+
+.platform_cell_option_logo--site .site_logo {
+   width: 100%;
+   height: 100%;
 }
 
 .platform_cell_btn:hover,
@@ -492,11 +517,6 @@ a.platform_badge:focus-visible {
    background: color-mix(in srgb, var(--platform-color) 14%, transparent);
 }
 
-.platform_cell_option_logo--none {
-   background: transparent;
-   border: 1px dashed rgba(255, 255, 255, 0.25);
-}
-
 .platform_cell_check {
    margin-left: auto;
    color: var(--platform-color);
@@ -555,4 +575,137 @@ a.platform_badge:focus-visible {
 .platform_cell_done:disabled {
    opacity: 0.6;
    cursor: default;
+}
+
+/* ---------- Groups (topic series) ---------- */
+/* Tabs above the search on /blog: All · AI Engineering · JavaScript ... */
+.blog_groups {
+   display: flex;
+   gap: 0.35rem;
+   margin-bottom: 1.25rem;
+   padding-bottom: 0.25rem;
+   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+   overflow-x: auto;
+   scrollbar-width: none;
+}
+
+.blog_groups::-webkit-scrollbar {
+   display: none;
+}
+
+.blog_group_tab {
+   position: relative;
+   flex: none;
+   display: inline-flex;
+   align-items: center;
+   gap: 0.45rem;
+   padding: 0.6rem 0.9rem 0.75rem;
+   font-size: 0.95rem;
+   font-weight: 500;
+   white-space: nowrap;
+   color: var(--color-light);
+   background: transparent;
+   border: none;
+   cursor: pointer;
+   transition: var(--transition);
+}
+
+.blog_group_tab::after {
+   content: '';
+   position: absolute;
+   left: 0.6rem;
+   right: 0.6rem;
+   bottom: -0.3rem;
+   height: 2px;
+   border-radius: var(--radius-full);
+   background: var(--color-primary-linear);
+   transform: scaleX(0);
+   transition: transform 250ms ease;
+}
+
+.blog_group_tab:hover {
+   color: var(--color-white);
+}
+
+.blog_group_tab.is-active {
+   color: var(--color-white);
+}
+
+.blog_group_tab.is-active::after {
+   transform: scaleX(1);
+}
+
+.blog_group_tab:focus-visible {
+   outline: none;
+   box-shadow: 0 0 0 3px rgba(var(--color-accent-rgb), 0.3);
+   border-radius: 0.4rem;
+}
+
+.blog_group_count {
+   min-width: 1.3rem;
+   padding: 0.05rem 0.4rem;
+   border-radius: var(--radius-full);
+   font-size: 0.7rem;
+   text-align: center;
+   color: var(--color-light);
+   background: rgba(255, 255, 255, 0.07);
+}
+
+.blog_group_tab.is-active .blog_group_count {
+   color: var(--color-white);
+   background: var(--color-accent-soft);
+}
+
+/* Small uppercase label above a card title (and on the post page / admin). */
+.blog_card_group {
+   display: inline-block;
+   /* WHY: card bodies are flex columns; with overflow hidden the label would
+      be the item that gets squeezed (half cut off) when space is tight. */
+   flex-shrink: 0;
+   align-self: flex-start;
+   max-width: 100%;
+   margin-bottom: 0.35rem;
+   overflow: hidden;
+   white-space: nowrap;
+   text-overflow: ellipsis;
+   font-size: 0.68rem;
+   font-weight: 600;
+   letter-spacing: 0.08em;
+   text-transform: uppercase;
+   color: var(--color-primary);
+}
+
+.blog_view_meta .blog_card_group,
+.admin_post_slug .blog_card_group {
+   margin: 0 0.6rem 0 0;
+   vertical-align: baseline;
+}
+
+.blog_card_group--link:hover {
+   text-decoration: underline;
+}
+
+/* ---------- Post totals on /blog ---------- */
+/* Count badge next to the "Blogs" title. */
+.blog_total {
+   display: inline-grid;
+   place-items: center;
+   min-width: 1.9rem;
+   height: 1.9rem;
+   margin-left: 0.6rem;
+   padding: 0 0.5rem;
+   vertical-align: middle;
+   border-radius: var(--radius-full);
+   font-size: 0.85rem;
+   font-weight: 600;
+   color: var(--color-white);
+   background: var(--color-accent-soft);
+   border: 1px solid rgba(var(--color-accent-rgb), 0.35);
+   -webkit-text-fill-color: var(--color-white); /* the title may use gradient text */
+}
+
+/* "3 of 11 posts" under the filters while a search or filter is active. */
+.blog_result_count {
+   margin: -0.5rem 0 1rem;
+   font-size: 0.85rem;
 }

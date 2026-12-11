@@ -167,3 +167,22 @@ export const SET_POST_PLATFORM = gql`
       }
    }
 `;
+
+// Admin: add a topic group from the editor.
+export const CREATE_GROUP = gql`
+   mutation CreateGroup($name: String!) {
+      createGroup(name: $name) {
+         id
+         key
+         name
+         postCount
+      }
+   }
+`;
+
+// Admin: remove a group. Its posts become ungrouped, nothing else changes.
+export const DELETE_GROUP = gql`
+   mutation DeleteGroup($id: ID!) {
+      deleteGroup(id: $id)
+   }
+`;

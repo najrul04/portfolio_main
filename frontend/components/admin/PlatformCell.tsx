@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery } from '@apollo/client';
-import { AiOutlineCheck, AiOutlinePlus } from 'react-icons/ai';
+import { AiOutlineCheck } from 'react-icons/ai';
+import SiteLogo from '@/components/blog/SiteLogo';
 import PlatformLogo from '@/components/blog/PlatformLogo';
 import { PLATFORMS } from '@/lib/graphql/queries';
 import { SET_POST_PLATFORM } from '@/lib/graphql/mutations';
@@ -128,9 +129,9 @@ const PlatformCell = ({ postId, platform, sourceUrl }: PlatformCellProps) => {
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={label}
-            title={platform ? `${platform.name}${sourceUrl ? '' : ' (no link yet)'}` : 'Only on this blog. Click to set'}
+            title={platform ? `${platform.name}${sourceUrl ? '' : ' (no link yet)'}` : 'Only on najrul.com. Click to change'}
          >
-            {platform ? <PlatformLogo platform={platform} /> : <AiOutlinePlus />}
+            {platform ? <PlatformLogo platform={platform} /> : <SiteLogo />}
             {platform && !sourceUrl && <span className="platform_cell_nolink" aria-hidden />}
          </button>
 
@@ -154,7 +155,9 @@ const PlatformCell = ({ postId, platform, sourceUrl }: PlatformCellProps) => {
                            onClick={() => pick(null)}
                            disabled={loading}
                         >
-                           <span className="platform_cell_option_logo platform_cell_option_logo--none" aria-hidden />
+                           <span className="platform_cell_option_logo platform_cell_option_logo--site" aria-hidden>
+                              <SiteLogo />
+                           </span>
                            Only here
                            {!platform && <AiOutlineCheck className="platform_cell_check" aria-hidden />}
                         </button>

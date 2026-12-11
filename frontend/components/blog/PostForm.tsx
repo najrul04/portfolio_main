@@ -17,9 +17,11 @@ import SourceBadge from './SourceBadge';
 import PlatformBadge from './PlatformBadge';
 import { useQuery } from '@apollo/client';
 import PlatformPicker from './PlatformPicker';
+import GroupPicker from './GroupPicker';
+import type { PostGroup } from '@/lib/groups';
 import { useDialog } from '@/components/ui/DialogProvider';
 import { guessPlatformKey, type Platform } from '@/lib/platforms';
-import { PLATFORMS } from '@/lib/graphql/queries';
+import { GROUPS, PLATFORMS } from '@/lib/graphql/queries';
 import { generateSlug } from '@/lib/utils/slug';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 
@@ -46,6 +48,7 @@ export interface PostFormInitial {
    coverVideo?: string | null;
    sourceUrl?: string | null;
    platform?: Pick<Platform, 'id'> | null;
+   group?: Pick<PostGroup, 'id'> | null;
    tags?: string[] | null;
    content?: string | null;
    published?: boolean | null;
@@ -62,6 +65,7 @@ export interface PostFormValues {
    coverVideo: string | null;
    sourceUrl: string | null;
    platformId: string | null;
+   groupId: string | null;
    tags: string[];
    content: string;
    published: boolean;
@@ -83,6 +87,7 @@ interface PostDraft {
    coverVideo: string;
    sourceUrl: string;
    platform: string; // platform id, '' = only on this blog
+   group: string; // group id, '' = no group
    tags: string; // comma-separated string in the form, split on submit
    content: string;
    mode: PublishMode;
@@ -113,6 +118,7 @@ const emptyDraft: PostDraft = {
    coverVideo: '',
    sourceUrl: '',
    platform: '',
+   group: '',
    tags: '',
    content: '',
    mode: 'draft',
@@ -157,6 +163,7 @@ const postToDraft = (post: PostFormInitial): PostDraft => ({
    coverVideo: post.coverVideo ?? '',
    sourceUrl: post.sourceUrl ?? '',
    platform: post.platform?.id ?? '',
+   group: post.group?.id ?? '',
    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
    content: post.content ?? '',
    mode: modeFor(post),
@@ -272,6 +279,8 @@ const PostForm = ({
    const { data: platformsData } = useQuery<{ platforms: Platform[] }>(PLATFORMS);
    const platforms = platformsData?.platforms ?? [];
    const selectedPlatform = platforms.find((p) => p.id === draft.platform);
+   const { data: groupsData } = useQuery<{ groups: PostGroup[] }>(GROUPS);
+   const groups = groupsData?.groups ?? [];
    const [formError, setFormError] = useState<string | null>(null);
    // True while embedded PDFs without a card thumbnail get one, just before saving.
    const [preparingMedia, setPreparingMedia] = useState(false);
@@ -549,6 +558,7 @@ const PostForm = ({
          coverVideo: draft.coverVideo.trim() || null,
          sourceUrl: draft.sourceUrl.trim() || null,
          platformId: draft.platform || null,
+         groupId: draft.group || null,
          tags: parseTags(draft.tags),
          content,
          published: draft.mode !== 'draft',
@@ -892,6 +902,21 @@ const PostForm = ({
                         Separate with commas or spaces, # optional.
                      </small>
                   </label>
+
+                  <div className="blog_field">
+                     <span>
+                        Group <small className="text-light">(optional)</small>
+                     </span>
+                     <GroupPicker
+                        groups={groups}
+                        value={draft.group}
+                        onChange={setField('group')}
+                        disabled={submitting}
+                     />
+                     <small className="text-light post_form_help">
+                        A topic or series, like AI Engineering. Shows on the cards and as a filter on /blog.
+                     </small>
+                  </div>
 
                   <div className="blog_field">
                      <span>

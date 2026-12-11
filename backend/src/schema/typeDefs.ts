@@ -19,6 +19,8 @@ export const typeDefs = `#graphql
     sourceUrl: String
     # Where the post was also published (card logo + /blog filter).
     platform: Platform
+    # Topic group / series (/blog group filter, card label).
+    group: PostGroup
     # Computed field: prefers the explicit coverImage, else the first image found
     # inside the markdown content. Lets the list view show a thumbnail without
     # the author having to set a cover separately.
@@ -55,6 +57,16 @@ export const typeDefs = `#graphql
     name: String!
     # Uploaded logo; null for the built-in ones (the frontend has their icons).
     logoUrl: String
+  }
+
+  # A topic group / series posts can belong to (AI Engineering, ...).
+  type PostGroup {
+    id: ID!
+    # URL-safe name; the /blog filter uses it.
+    key: String!
+    name: String!
+    # Published, already-live posts in the group (scheduled/drafts excluded).
+    postCount: Int!
   }
 
   input PlatformInput {
@@ -172,6 +184,7 @@ export const typeDefs = `#graphql
     coverVideo: String
     sourceUrl: String
     platformId: ID
+    groupId: ID
     tags: [String!]!
     published: Boolean
     # Optional ISO timestamp, used only when published is true.
@@ -242,7 +255,9 @@ export const typeDefs = `#graphql
     # Defaults: page 1, 10 per page. Caller can override via variables.
     # tag: exact tag match (DB-side, Postgres array 'has').
     # search: case-insensitive substring match on title/excerpt (DB-side).
-    posts(page: Int, perPage: Int, tag: String, search: String, platform: String): PostsPage!
+    posts(page: Int, perPage: Int, tag: String, search: String, platform: String, group: String): PostsPage!
+    # Groups in display order (admin picker; /blog shows those with posts).
+    groups: [PostGroup!]!
     # Platforms for the /blog filter and the admin picker, in display order.
     platforms: [Platform!]!
     # Public — distinct tags across live posts, for the filter dropdown.
@@ -299,6 +314,10 @@ export const typeDefs = `#graphql
     # Admin only. Deleting a platform unlinks its posts (they keep everything else).
     createPlatform(input: PlatformInput!): Platform!
     deletePlatform(id: ID!): Boolean!
+
+    # Admin only. Deleting a group ungroups its posts (nothing else changes).
+    createGroup(name: String!): PostGroup!
+    deleteGroup(id: ID!): Boolean!
     # Admin only. Quick edit from the post list: set (or clear, with null)
     # where a post is shared and the link there, without touching anything else.
     setPostPlatform(id: ID!, platformId: ID, sourceUrl: String): Post!

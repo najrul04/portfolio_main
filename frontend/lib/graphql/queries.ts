@@ -9,8 +9,8 @@ import { gql } from '@apollo/client';
 // thumbnailUrl is server-computed: explicit coverImage if set, else first
 // image from the post content.
 export const POSTS = gql`
-   query Posts($page: Int, $perPage: Int, $tag: String, $search: String, $platform: String) {
-      posts(page: $page, perPage: $perPage, tag: $tag, search: $search, platform: $platform) {
+   query Posts($page: Int, $perPage: Int, $tag: String, $search: String, $platform: String, $group: String) {
+      posts(page: $page, perPage: $perPage, tag: $tag, search: $search, platform: $platform, group: $group) {
          items {
             id
             number
@@ -24,6 +24,11 @@ export const POSTS = gql`
                key
                name
                logoUrl
+            }
+            group {
+               id
+               key
+               name
             }
             # Fetched so the card can render a content preview when the post
             # has no thumbnail. Trade-off: list responses get bigger. Acceptable
@@ -79,6 +84,11 @@ export const POST_BY_SLUG = gql`
             name
             logoUrl
          }
+         group {
+            id
+            key
+            name
+         }
          tags
          publishedAt
          createdAt
@@ -106,6 +116,11 @@ export const ALL_POSTS = gql`
             key
             name
             logoUrl
+         }
+         group {
+            id
+            key
+            name
          }
          published
          # scheduled = published with a future publishedAt (server-computed so
@@ -135,6 +150,11 @@ export const POST_BY_ID = gql`
             key
             name
             logoUrl
+         }
+         group {
+            id
+            key
+            name
          }
          tags
          published
@@ -258,6 +278,28 @@ export const PLATFORMS = gql`
          key
          name
          logoUrl
+      }
+   }
+`;
+
+// Groups (topic series) for the /blog filter and the editor picker.
+export const GROUPS = gql`
+   query Groups {
+      groups {
+         id
+         key
+         name
+         postCount
+      }
+   }
+`;
+
+// Public: total number of live posts, for the count next to the /blog title.
+// perPage 1 keeps it tiny; only `total` is selected.
+export const POST_TOTAL = gql`
+   query PostTotal {
+      posts(page: 1, perPage: 1) {
+         total
       }
    }
 `;

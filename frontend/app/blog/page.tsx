@@ -11,7 +11,8 @@ import {
    AiOutlineAppstore,
    AiOutlineSearch,
 } from 'react-icons/ai';
-import { PLATFORMS, POSTS, TAGS } from '@/lib/graphql/queries';
+import { GROUPS, PLATFORMS, POSTS, POST_TOTAL, TAGS } from '@/lib/graphql/queries';
+import type { PostGroup } from '@/lib/groups';
 import CoverImage from '@/components/blog/CoverImage';
 import SourceBadge from '@/components/blog/SourceBadge';
 import CardEngagement from '@/components/blog/CardEngagement';
@@ -39,6 +40,7 @@ interface PostListItem {
    thumbnailUrl: string | null;
    sourceUrl: string | null;
    platform: Platform | null;
+   group: PostGroup | null;
    content: string | null;
    tags: string[] | null;
    publishedAt: string | null;
@@ -98,6 +100,15 @@ const Blog = () => {
    const [tag, setTag] = useState('');
    // Platform key; '' = All platforms.
    const [platform, setPlatform] = useState('');
+   // Group key; '' = All. Also kept in the URL (?group=ai-engineering) so a
+   // group can be linked to directly.
+   const [group, setGroup] = useState('');
+   useEffect(() => {
+      // WHY read location here (not useSearchParams): this page is statically
+      // rendered, and useSearchParams would need a Suspense boundary.
+      const fromUrl = new URLSearchParams(window.location.search).get('group');
+      if (fromUrl) setGroup(fromUrl);
+   }, []);
    const [search, setSearch] = useState('');
    const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -119,6 +130,15 @@ const Blog = () => {
       setPage(1);
    };
 
+   const handleGroupChange = (next: string) => {
+      setGroup(next);
+      setPage(1);
+      const url = new URL(window.location.href);
+      if (next) url.searchParams.set('group', next);
+      else url.searchParams.delete('group');
+      window.history.replaceState(null, '', url);
+   };
+
    // Apollo caches per-variable-set, so navigating back to a previously-seen
    // page is instant. cache-and-network (default) refetches in the background
    // so newly published posts surface without a manual refresh.
@@ -129,6 +149,7 @@ const Blog = () => {
          tag: tag || null,
          search: debouncedSearch || null,
          platform: platform || null,
+         group: group || null,
       },
    });
 
@@ -136,7 +157,13 @@ const Blog = () => {
    const availableTags = tagsData?.tags ?? [];
    const { data: platformsData } = useQuery<{ platforms: Platform[] }>(PLATFORMS);
    const platforms = platformsData?.platforms ?? [];
-   const hasActiveFilters = Boolean(tag || debouncedSearch || platform);
+   const { data: groupsData } = useQuery<{ groups: PostGroup[] }>(GROUPS);
+   // Only groups with a published post (plus the selected one, from a link).
+   const groups = (groupsData?.groups ?? []).filter((g) => (g.postCount ?? 0) > 0 || g.key === group);
+   const hasActiveFilters = Boolean(tag || debouncedSearch || platform || group);
+   // All published posts, whatever the filters (title badge and the All tab).
+   const { data: totalData } = useQuery<{ posts: { total: number } }>(POST_TOTAL);
+   const totalPosts = totalData?.posts.total;
 
    const postsPage = data?.posts;
    // Every batch loaded so far. Page 1 (new search/filter) replaces the list;
@@ -209,7 +236,14 @@ const Blog = () => {
                <button type="button" className="btn blog_back_btn" onClick={() => router.push('/')}>
                   <AiOutlineArrowLeft /> Back
                </button>
-               <h2 className="blog_header_title">Blogs</h2>
+               <h2 className="blog_header_title">
+                  Blogs
+                  {typeof totalPosts === 'number' && (
+                     <span className="blog_total" title={`${totalPosts} published posts`}>
+                        {totalPosts}
+                     </span>
+                  )}
+               </h2>
                {/* Right column of the 1fr auto 1fr header grid — keeps the title
                    centered while giving the layout toggle a home. */}
                <div className="blog_view_toggle" role="group" aria-label="Layout">
@@ -235,6 +269,30 @@ const Blog = () => {
                   </button>
                </div>
             </header>
+
+            {/* Group tabs: the main way to browse once there are topics. */}
+            {groups.length > 0 && (
+               <div className="blog_groups" role="tablist" aria-label="Groups">
+                  {[{ id: 'all', key: '', name: 'All', postCount: totalPosts }, ...groups].map((g) => {
+                     const active = group === g.key;
+                     return (
+                        <button
+                           key={g.id}
+                           type="button"
+                           role="tab"
+                           aria-selected={active}
+                           className={`blog_group_tab ${active ? 'is-active' : ''}`}
+                           onClick={() => handleGroupChange(g.key)}
+                        >
+                           {g.name}
+                           {'postCount' in g && typeof g.postCount === 'number' && (
+                              <span className="blog_group_count">{g.postCount}</span>
+                           )}
+                        </button>
+                     );
+                  })}
+               </div>
+            )}
 
             <div className="blog_filters">
                <span className="blog_search_wrap">
@@ -296,6 +354,14 @@ const Blog = () => {
                </div>
             )}
 
+            {/* How many posts the current filters match. */}
+            {hasActiveFilters && postsPage && !firstLoad && (
+               <p className="blog_result_count text-light" role="status">
+                  {postsPage.total} of {totalPosts ?? postsPage.total} post
+                  {(totalPosts ?? postsPage.total) === 1 ? '' : 's'}
+               </p>
+            )}
+
             {firstLoad && renderSkeletons(viewMode === 'grid' ? 8 : 4)}
 
             {error && (
@@ -355,6 +421,7 @@ const Blog = () => {
                               {post.thumbnailUrl && (
                                  <CoverImage src={post.thumbnailUrl} className="blog_card_cover" />
                               )}
+                              {post.group && <span className="blog_card_group">{post.group.name}</span>}
                               <h3>{post.title}</h3>
                               {post.excerpt && <p className="blog_excerpt">{post.excerpt}</p>}
                               {/* No-image fallback: show a stripped preview of the

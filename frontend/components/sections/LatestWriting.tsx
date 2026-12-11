@@ -31,6 +31,7 @@ interface LatestPost {
    tags: string[];
    sourceUrl: string | null;
    platform: Platform | null;
+   group: { name: string } | null;
    publishedAt: string | null;
    createdAt: string;
    reactionCount: number;
@@ -99,6 +100,7 @@ const LatestWriting = () => {
                                       )}
                                    </div>
                                    {isNew && <span className="latest_card_new">New</span>}
+                                   {post.group && <span className="blog_card_group">{post.group.name}</span>}
                                    <h3 className="latest_card_title">{post.title}</h3>
                                    {summary && <p className="latest_card_excerpt">{summary}</p>}
                                    {post.tags[0] && (

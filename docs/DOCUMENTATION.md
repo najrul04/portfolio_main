@@ -345,6 +345,17 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-12**: **Post groups (topic series).** New `PostGroup` table (key, name, sortOrder;
+  "Group" is an SQL keyword) and `Post.groupId` (ON DELETE SET NULL), migration
+  `20261212140000_post_groups`. One group per post; tags stay for keywords. Editor picker
+  (`components/blog/GroupPicker.tsx`): None / each group / "+ New group" (admin-only
+  `createGroup`), x removes one (`deleteGroup`, posts become ungrouped). Public `groups` query
+  returns `postCount` of live posts; /blog shows group tabs (All, then groups with published posts)
+  above the search, filters with `posts(group: key)`, and keeps the choice in `?group=` so a group
+  can be linked to (the post page's group label links there). Cards, Latest writing and the admin
+  list show the group as a small uppercase label.
+  /blog also shows the total number of published posts as a badge next to the title (and on the
+  All tab), from a tiny `POST_TOTAL` query, plus "3 of 12 posts" while a search or filter is on.
 - **2026-12-12**: **Backdated posts ("Earlier date").** A 4th Visibility option in the editor
   (`PostForm.tsx`) for posts first shared elsewhere: live now, but `publishedAt` is the past date
   picked, so the post sorts among older ones on /blog, Latest writing and the admin list (the
@@ -365,7 +376,8 @@ Newest first. One line per change set: date — what & why.
   platform deletes, discard changes, upload and save errors). Cancel is focused on destructive
   dialogs so a stray Enter never deletes; Esc and clicking outside cancel. Styles in
   `styles/sections/app-dialog.css`. The admin post list also gained a "Shared on" column:
-  just the platform logo (dashed + when not shared; amber dot when there is no link yet). Clicking
+  just the platform logo (the site's own logo, `components/blog/SiteLogo.tsx` from
+  `app/icon.svg`, when the post is only on the blog; amber dot when there is no link yet). Clicking
   it opens a menu (`components/admin/PlatformCell.tsx`) to pick the platform and paste the link,
   saved by the admin-only `setPostPlatform(id, platformId, sourceUrl)` mutation without opening
   the editor.
