@@ -16,6 +16,7 @@ import { BiHeading } from 'react-icons/bi';
 import { RiDoubleQuotesL } from 'react-icons/ri';
 import { uploadImage, validateImageFile, validatePdfFile, validateVideoFile } from '@/lib/uploadImage';
 import { useAutoGrow } from '@/lib/useAutoGrow';
+import { makePdfThumbnail } from '@/lib/pdfThumbnail';
 
 // Preview is loaded lazily so react-markdown + remark-gfm (~55kb gzipped)
 // only ship to users who actually toggle preview. The /blog list and the
@@ -211,8 +212,9 @@ const MarkdownEditor = ({
       }
    };
 
-   // A PDF uploads like an image and is embedded as ![Title](url#pdf); the
-   // post renders that as a LinkedIn-style slide carousel (PdfCarousel).
+   // A PDF uploads like an image and is embedded as ![Title](url#pdf "thumb");
+   // the post renders that as a LinkedIn-style slide carousel (PdfCarousel),
+   // and "thumb" (page 1 as an image) is what post cards show.
    const handlePdf = async (file: File | undefined) => {
       if (!file) return;
       const invalid = validatePdfFile(file);
@@ -223,8 +225,12 @@ const MarkdownEditor = ({
 
       setUploading(true);
       try {
+         const name = file.name.replace(/\.pdf$/i, '');
          const url = await uploadImage(file);
-         insertImageMarkdown(`${url}#pdf`, file.name.replace(/\.pdf$/i, ''), true);
+         // Rendered from the local file, so no second download. Null on failure:
+         // the PDF still goes in, and saving the post retries the thumbnail.
+         const thumb = await makePdfThumbnail(file, name);
+         insertImageMarkdown(thumb ? `${url}#pdf "${thumb}"` : `${url}#pdf`, name, true);
       } catch (err) {
          window.alert(err instanceof Error ? err.message : 'Upload failed.');
       } finally {

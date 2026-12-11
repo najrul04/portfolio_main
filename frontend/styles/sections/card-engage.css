@@ -1,0 +1,216 @@
+/* ---------------------------------------------------------------- Blog card actions
+   Bottom strip on blog cards (/blog and the home page's Latest writing):
+   stacked reaction emojis + comment count on the left, source badge and
+   Share on the right. Components: components/blog/CardEngagement.tsx,
+   components/blog/CardShareButton.tsx. Tokens only. */
+
+/* WHY absolutely positioned in reserved padding: the strip sits outside the
+   card link (a button inside an <a> is invalid HTML), yet must line up with
+   the card's bottom edge however tall the card is. */
+.card_actions {
+   position: absolute;
+   z-index: 3; /* above the card link and the tilt glare */
+   left: var(--space-6);
+   right: var(--space-4);
+   bottom: var(--space-4);
+   display: flex;
+   align-items: center;
+   gap: var(--space-2);
+   min-height: var(--space-8);
+}
+
+.card_actions_date {
+   flex: none;
+   margin-right: var(--space-1);
+   color: var(--color-text-muted);
+   font-size: var(--text-xs);
+   white-space: nowrap;
+}
+
+/* WHY a container query: cards are as narrow as 280px in the /blog grid, and
+   date + reaction pills + "Share" don't fit on one line there. Narrow cards
+   drop the Share label (icon stays) instead of wrapping the strip. */
+.blog_card,
+.latest_card {
+   container-type: inline-size;
+}
+
+@container (max-width: 22rem) {
+   .card_share_label {
+      display: none;
+   }
+
+   .card_share {
+      width: var(--space-8);
+      padding: 0;
+      justify-content: center;
+   }
+}
+
+.card_actions_right {
+   display: flex;
+   align-items: center;
+   gap: var(--space-2);
+   margin-left: auto;
+}
+
+/* The source badge is normally pinned bottom-right on its own; in the strip it flows. */
+.card_actions .blog_source_link {
+   position: static;
+}
+
+/* Room for the strip under each card's content. */
+.blog_card {
+   padding-bottom: calc(var(--space-8) + var(--space-8));
+}
+
+.blog_card--has-source .blog_card_meta {
+   padding-right: 0;
+}
+
+.latest_card .latest_card_link {
+   padding-bottom: calc(var(--space-8) + var(--space-8));
+}
+
+.latest_card .card_actions {
+   left: var(--space-4);
+}
+
+/* ── Grid alignment and covers ────────────────────────── */
+
+/* Every card in a row gets the row's height, so the bottom strips (date,
+   reactions, Share) line up across the row. The tags block keeps its
+   margin-top: auto, so the slack sits above it, not as a hole mid-card. */
+.blog_list--grid {
+   align-items: stretch;
+}
+
+/* Same-size covers in the grid, so titles start at the same height. */
+.blog_list--grid .blog_card_cover {
+   aspect-ratio: 16 / 9;
+}
+
+.blog_list--grid .blog_card_cover img,
+.blog_list--grid .blog_card_cover:not(.is-loaded) {
+   height: 100%;
+   max-height: none;
+}
+
+/* PDF page previews (URL ends in #page): show the whole page centred on a
+   blurred, dimmed copy of itself instead of cropping it. */
+.cover_image_wrap.is-whole {
+   overflow: hidden;
+   background: var(--color-bg-elevated);
+}
+
+.cover_image_wrap.is-whole::before {
+   content: '';
+   position: absolute;
+   inset: calc(var(--space-6) * -1);
+   background: var(--cover-src) center / cover no-repeat;
+   filter: blur(var(--space-4)) saturate(1.2);
+   opacity: 0.55;
+}
+
+.cover_image_wrap.is-whole img {
+   position: relative;
+   width: 100%;
+   height: 100%;
+   object-fit: contain;
+}
+
+/* ── Reactions + comments ─────────────────────────────── */
+
+.card_engage {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-2);
+   min-width: 0;
+}
+
+.card_engage_item {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-2);
+   height: var(--space-8);
+   padding: 0 var(--space-3) 0 var(--space-1);
+   border: 1px solid var(--color-border);
+   border-radius: var(--radius-full);
+   background: var(--color-bg-elevated);
+   color: var(--color-text-primary);
+   font-size: var(--text-xs);
+   font-weight: 600;
+   font-variant-numeric: tabular-nums;
+}
+
+/* Comment pill has an icon instead of emoji bubbles, so even padding. */
+.card_engage_item--comments {
+   padding: 0 var(--space-3);
+   color: var(--color-text-muted);
+}
+
+.card_engage_item--comments svg {
+   font-size: var(--text-sm);
+}
+
+/* Emojis overlap like LinkedIn's reaction summary, each in a ring that
+   matches the pill so the overlap reads cleanly. */
+.card_engage_emojis {
+   display: inline-flex;
+   align-items: center;
+}
+
+.card_engage_emoji {
+   display: inline-grid;
+   place-items: center;
+   width: var(--space-6);
+   height: var(--space-6);
+   border-radius: var(--radius-full);
+   background: var(--color-bg-card);
+   box-shadow: 0 0 0 2px var(--color-bg-elevated);
+   font-size: var(--text-sm);
+   line-height: 1;
+}
+
+.card_engage_emoji + .card_engage_emoji {
+   margin-left: calc(var(--space-2) * -1);
+}
+
+/* ── Share button ─────────────────────────────────────── */
+
+.card_share {
+   display: inline-flex;
+   align-items: center;
+   gap: var(--space-1);
+   height: var(--space-8);
+   padding: 0 var(--space-3);
+   border: 1px solid var(--color-border-strong);
+   border-radius: var(--radius-full);
+   background: var(--color-bg-card);
+   color: var(--color-text-muted);
+   font-size: var(--text-xs);
+   cursor: pointer;
+   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.card_share:hover {
+   color: var(--color-accent);
+   border-color: rgba(var(--color-accent-rgb), 0.5);
+   background: var(--color-accent-soft);
+   transform: translateY(-1px);
+}
+
+.card_share:focus-visible {
+   outline: 2px solid var(--color-accent);
+   outline-offset: 2px;
+}
+
+.card_share.is-copied {
+   color: var(--color-accent);
+   border-color: var(--color-accent);
+}
+
+.card_share svg {
+   flex: none;
+   font-size: var(--text-sm);
+}

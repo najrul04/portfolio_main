@@ -4,6 +4,7 @@ import type { GraphQLContext } from '../../context';
 import { requireAuth } from '../../lib/requireAuth';
 import { normalizeTags } from '../../lib/tags';
 import { isPostLive, isPostScheduled, livePostWhere } from '../../lib/postVisibility';
+import { loadTopReactions } from './social.resolver';
 
 interface PostInput {
    title: string;
@@ -70,9 +71,16 @@ const withCounts = { _count: { select: { reactions: true, comments: true } } } a
 // stays conservative — won't match HTML <img> or nested parens in URLs.
 const extractFirstImageUrl = (markdown: string | null | undefined): string | null => {
    if (!markdown) return null;
-   // Skip embedded PDFs (#pdf) and videos (#video): they aren't images.
-   for (const match of markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)[^)]*\)/g)) {
-      if (!match[1].endsWith('#pdf') && !match[1].endsWith('#video')) return match[1];
+   // Embedded PDFs (#pdf) and videos (#video) aren't images themselves, but
+   // they carry one in the markdown title slot: ![Title](url#pdf "thumb-url").
+   // Use that thumbnail (PDF first page / video poster); skip them without one.
+   for (const match of markdown.matchAll(/!\[[^\]]*\]\(([^)\s]+)(?:\s+"([^"]*)")?[^)]*\)/g)) {
+      const [, url, title] = match;
+      if (url.endsWith('#pdf') || url.endsWith('#video')) {
+         if (title) return title;
+         continue;
+      }
+      return url;
    }
    return null;
 };
@@ -138,8 +146,12 @@ export const postResolvers = {
          ]);
 
          const totalPages = Math.max(1, Math.ceil(total / perPage));
+         const top = await loadTopReactions(
+            ctx.prisma,
+            posts.map((p) => p.id)
+         );
          return {
-            items: posts.map(serializePost),
+            items: posts.map((p) => ({ ...serializePost(p), _topReactions: top.get(p.id) ?? [] })),
             total,
             page,
             perPage,
