@@ -669,6 +669,35 @@ export const DEFAULT_OG_IMAGE = {
 
 const portfolio: PortfolioItem[] = [
    {
+      id: 14,
+      images: [
+         // WHY first: the title card (logo + name) is the card cover, so the
+         // game is recognisable at a glance; gameplay shots follow in the modal.
+         "/assets/projects/frontwake-cover.png",
+         "/assets/projects/frontwake-flares.webp",
+         "/assets/projects/frontwake-pick.webp",
+         "/assets/projects/frontwake-carrier.webp",
+         "/assets/projects/frontwake-bomber.webp",
+         "/assets/projects/frontwake-lobby.webp",
+      ],
+      title: "Frontwake",
+      description:
+         "An arcade air combat game that runs right in the browser, built under Mohona Labs, my independent software studio. Pick one of ten jets and take a chain of defended islands from enemy jets, helicopters, ships and aircraft carriers, alone, in Survival waves, or in multiplayer rooms of up to eight pilots with co-op, versus and team modes and built-in voice chat. The same game also runs as a Windows desktop app.",
+      role: "Founder. Game design, full-stack development, testing and release.",
+      highlights: [
+         "3D in the browser: Three.js and TypeScript with Vite, with flight handling, weapons, flares and AI enemies tuned from plain data files.",
+         "Real-time multiplayer: a Colyseus server runs the rooms, with up to eight pilots, a host, rejoin after a reload, and the server as the judge of hits.",
+         "Voice chat: browser-to-browser WebRTC audio, with Cloudflare's TURN relay for players whose networks block direct connections. Short-lived credentials are fetched by the server, so the secret never reaches the browser.",
+         "One TypeScript monorepo: client, server and a shared package of plain types that both sides import.",
+         "Private play stats: anonymous events with country and web, mobile or desktop, where the country is looked up on my own server and the address is never stored.",
+         "Tested and shipped: about 290 automated tests, a staging and a production environment, and a Tauri Windows app from the same code.",
+      ],
+      demo: "https://frontwake.com",
+      tag: "#TypeScript #ThreeJS #Colyseus #WebRTC #PostgreSQL #Tauri",
+      companyName: "Mohona Labs",
+      companyLogo: "/assets/company/mohonalabs.webp",
+   },
+   {
       id: 9,
       images: [
          "/assets/projects/monudesk-1.webp",
