@@ -39,6 +39,9 @@ export const typeDefs = `#graphql
     # Per-type counts in fixed display order (one query per post: use on the
     # single post page, not on lists).
     reactionCounts: [ReactionCount!]!
+    # Up to 3 most-used reaction types, most used first (cards show these as
+    # stacked emojis). Batched for the whole page by the posts query.
+    topReactions: [ReactionType!]!
     # The given visitor's reaction on this post, or null.
     myReaction(visitorId: String): ReactionType
   }

@@ -3,22 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import { FiChevronLeft, FiChevronRight, FiExternalLink } from 'react-icons/fi';
+import { loadPdfJs } from '@/lib/pdfjs';
 
 interface PdfCarouselProps {
    // Public URL of the uploaded PDF (the #pdf marker is stripped before fetch).
    src: string;
    title?: string;
 }
-
-// pdf.js is ~1MB, so it's only imported when a carousel scrolls into view.
-// The legacy build supports older Safari versions that lack the newer JS
-// features the modern build relies on.
-const loadPdfJs = async () => {
-   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-   // Served from public/ (copied there by scripts/copy-pdf-worker.mjs).
-   pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-   return pdfjs;
-};
 
 // A PDF shown one page at a time, like a LinkedIn document post: arrows,
 // a page counter, swipe on touch screens and arrow keys when focused.

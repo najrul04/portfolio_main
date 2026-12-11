@@ -1,11 +1,14 @@
 'use client';
 
 import { useQuery } from '@apollo/client';
-import { AiOutlineArrowRight, AiOutlineComment, AiOutlineLike } from 'react-icons/ai';
+import { AiOutlineArrowRight } from 'react-icons/ai';
 import { GlassTilt } from '@/components/ui';
 import { POSTS } from '@/lib/graphql/queries';
 import { stripMarkdown } from '@/lib/blogText';
 import CoverImage from '@/components/blog/CoverImage';
+import CardEngagement from '@/components/blog/CardEngagement';
+import CardShareButton from '@/components/blog/CardShareButton';
+import type { ReactionType } from '@/lib/reactions';
 
 // "Latest Writing" strip on the home page, right after About: the 3 newest
 // live posts, so visitors find out there is a blog without hunting for the
@@ -28,6 +31,7 @@ interface LatestPost {
    createdAt: string;
    reactionCount: number;
    commentCount: number;
+   topReactions: ReactionType[];
 }
 
 interface LatestPostsResult {
@@ -93,22 +97,25 @@ const LatestWriting = () => {
                                    {isNew && <span className="latest_card_new">New</span>}
                                    <h3 className="latest_card_title">{post.title}</h3>
                                    {summary && <p className="latest_card_excerpt">{summary}</p>}
-                                   <div className="latest_card_meta">
-                                      <time dateTime={date}>{formatDate(date)}</time>
-                                      {/* Counts only once there is something to count. */}
-                                      {post.reactionCount > 0 && (
-                                         <span title={`${post.reactionCount} reactions`}>
-                                            <AiOutlineLike aria-hidden /> {post.reactionCount}
-                                         </span>
-                                      )}
-                                      {post.commentCount > 0 && (
-                                         <span title={`${post.commentCount} comments`}>
-                                            <AiOutlineComment aria-hidden /> {post.commentCount}
-                                         </span>
-                                      )}
-                                      {post.tags[0] && <span className="latest_card_tag">#{post.tags[0]}</span>}
-                                   </div>
+                                   {post.tags[0] && (
+                                      <div className="latest_card_meta">
+                                         <span className="latest_card_tag">#{post.tags[0]}</span>
+                                      </div>
+                                   )}
                                 </a>
+                                <div className="card_actions">
+                                   <time className="card_actions_date" dateTime={date}>
+                                      {formatDate(date)}
+                                   </time>
+                                   <CardEngagement
+                                      reactionCount={post.reactionCount}
+                                      commentCount={post.commentCount}
+                                      topReactions={post.topReactions}
+                                   />
+                                   <div className="card_actions_right">
+                                      <CardShareButton title={post.title} slug={post.slug} />
+                                   </div>
+                                </div>
                              </GlassTilt>
                           </li>
                        );

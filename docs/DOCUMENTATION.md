@@ -261,6 +261,7 @@ backend/
 | backend | `DATABASE_URL` | Postgres connection string |
 | backend | `PORT` | listen port (default 4000; local dev uses 4001) |
 | backend | `CORS_ORIGIN` | comma-separated allowed origins |
+| backend | `PUBLIC_API_URL` | optional public backend address used in upload URLs (set it locally to the Render URL, since local dev writes to the live database; unset on Render, where the request host is already right) |
 | backend | `JWT_SECRET` | JWT signing secret (also signs admin testimonial photo preview links) |
 | backend | `RESEND_API_KEY` | Resend key for the new-testimonial email to the owner (same key as the frontend; without it submissions still save, no email) |
 | backend | `CONTACT_TO_EMAIL` / `CONTACT_FROM_EMAIL` | optional, same defaults as the contact form |
@@ -343,6 +344,33 @@ contact-form Resend migration (see Change History).
 ## Change History
 
 Newest first. One line per change set: date — what & why.
+
+- **2026-12-12**: **Reactions, comments and Share on blog cards.** /blog and the home page's Latest
+  writing cards show the top reaction emojis stacked with the total, plus the comment count
+  (`components/blog/CardEngagement.tsx`), and a Share button (`CardShareButton.tsx`: native share
+  sheet on touch devices, copy link elsewhere). New `Post.topReactions` field (up to 3 types, most
+  used first), batched for the whole page by the `posts` query with one `groupBy`
+  (`loadTopReactions` in `social.resolver.ts`), so lists stay free of N+1. Reaction emojis moved to
+  `lib/reactions.ts`, shared with `PostReactions`. Each card ends in one strip (`.card_actions`, a
+  sibling of the card link): number + date, reaction and comment pills, then source badge and Share
+  (icon-only on narrow cards via a container query). /blog grid rows stretch to equal height with
+  16:9 covers so strips line up. PDF previews carry a `#page` URL marker; `CoverImage` shows those
+  whole on a blurred copy of themselves (`.is-whole`) instead of cropping, while normal 4:5 photos
+  still fill the box.
+  Post #8's PDF preview was generated once with the same renderer and attached on the live
+  database. Styles: `styles/sections/card-engage.css`. Also
+  repaired the `http://localhost:4001` upload URLs in posts #1, #5, #7 on the live database
+  (backup of the old values kept locally, outside the repo).
+
+- **2026-12-12**: **PDF first page as the post card picture, and public upload URLs.** Inserting a PDF
+  now renders page 1 in the browser (`lib/pdfThumbnail.ts`, pdf.js via the shared `lib/pdfjs.ts`
+  loader), uploads it as webp and embeds `![Title](url#pdf "thumb-url")`, the same title slot
+  video embeds use for their poster. Saving a post adds a thumbnail to any older PDF embed without
+  one (button reads "Preparing PDF preview..." meanwhile); failures never block insert or save.
+  `extractFirstImageUrl` (so `thumbnailUrl` on /blog, Latest writing and the admin list) now uses
+  that thumbnail for `#pdf` and `#video` embeds. Uploads build their URL from `PUBLIC_API_URL`
+  when set: local dev writes to the live database, and `http://localhost:4001/...` URLs saved from
+  localhost were broken on najrul.com (posts #7, #5, #1).
 
 - **2026-12-09**: **Editor buttons fixed and restyled.** The global `.btn` rule (globals.css,
   `@layer components`) is emitted after the section CSS, so `.post_editor_preview_btn` /

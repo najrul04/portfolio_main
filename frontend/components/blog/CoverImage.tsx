@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 interface CoverImageProps {
    src: string;
@@ -20,6 +20,11 @@ interface CoverImageProps {
 const CoverImage = ({ src, alt = '', className = '', imgClassName }: CoverImageProps) => {
    const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
    const imgRef = useRef<HTMLImageElement>(null);
+   // PDF page previews end in #page (see lib/pdfThumbnail.ts). WHY a marker
+   // instead of checking the image's shape: LinkedIn-style 4:5 photos have the
+   // same shape as a PDF page but look best cropped, while a page must be seen
+   // whole. Browsers ignore the #fragment when fetching the image.
+   const whole = src.endsWith('#page');
 
    // A cached image can finish before React attaches onLoad; catch that case.
    useEffect(() => {
@@ -30,7 +35,11 @@ const CoverImage = ({ src, alt = '', className = '', imgClassName }: CoverImageP
    if (status === 'error') return null;
 
    return (
-      <span className={`cover_image_wrap ${status === 'loaded' ? 'is-loaded' : ''} ${className}`}>
+      <span
+         className={`cover_image_wrap ${status === 'loaded' ? 'is-loaded' : ''} ${whole ? 'is-whole' : ''} ${className}`}
+         // Feeds the blurred backdrop behind whole-page images (see .is-whole).
+         style={whole ? ({ '--cover-src': `url("${src}")` } as CSSProperties) : undefined}
+      >
          {status === 'loading' && (
             <span className="cover_image_spinner" aria-label="Loading image" />
          )}

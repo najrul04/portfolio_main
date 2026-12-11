@@ -10,13 +10,14 @@ import {
    AiOutlineUnorderedList,
    AiOutlineAppstore,
    AiOutlineSearch,
-   AiOutlineLike,
-   AiOutlineComment,
 } from 'react-icons/ai';
 import { POSTS, TAGS } from '@/lib/graphql/queries';
 import Pagination from '@/components/blog/Pagination';
 import CoverImage from '@/components/blog/CoverImage';
 import SourceBadge from '@/components/blog/SourceBadge';
+import CardEngagement from '@/components/blog/CardEngagement';
+import CardShareButton from '@/components/blog/CardShareButton';
+import type { ReactionType } from '@/lib/reactions';
 import { stripMarkdown } from '@/lib/blogText';
 
 const POSTS_PER_PAGE = 10;
@@ -36,6 +37,7 @@ interface PostListItem {
    createdAt: string;
    reactionCount: number;
    commentCount: number;
+   topReactions: ReactionType[];
 }
 
 interface TagsResult {
@@ -296,28 +298,6 @@ const Blog = () => {
                                  </p>
                               )}
                               <div className="blog_card_meta">
-                                 <small className="text-light">
-                                    <span className="blog_card_number">#{post.number}</span>
-                                    {formatDate(post.publishedAt ?? post.createdAt)}
-                                    {/* Only shown once there is something to count,
-                                        so new posts don't advertise zeros. */}
-                                    {post.reactionCount > 0 && (
-                                       <span
-                                          className="blog_card_stat"
-                                          title={`${post.reactionCount} reaction${post.reactionCount === 1 ? '' : 's'}`}
-                                       >
-                                          <AiOutlineLike aria-hidden /> {post.reactionCount}
-                                       </span>
-                                    )}
-                                    {post.commentCount > 0 && (
-                                       <span
-                                          className="blog_card_stat"
-                                          title={`${post.commentCount} comment${post.commentCount === 1 ? '' : 's'}`}
-                                       >
-                                          <AiOutlineComment aria-hidden /> {post.commentCount}
-                                       </span>
-                                    )}
-                                 </small>
                                  {post.tags && post.tags.length > 0 && (
                                     <div className="blog_tags">
                                        {post.tags.map((tag) => (
@@ -329,9 +309,24 @@ const Blog = () => {
                                  )}
                               </div>
                            </Link>
-                           {/* Sibling of the card Link, not a child — nested
-                               anchors are invalid HTML. Positioned bottom-right. */}
-                           {post.sourceUrl && <SourceBadge url={post.sourceUrl} />}
+                           {/* Bottom strip: number, date, reactions + comments left, source + Share right.
+                               A sibling of the card Link, not a child: nested links and
+                               buttons inside an <a> are invalid HTML. */}
+                           <div className="card_actions">
+                              <small className="card_actions_date text-light">
+                                 <span className="blog_card_number">#{post.number}</span>
+                                 {formatDate(post.publishedAt ?? post.createdAt)}
+                              </small>
+                              <CardEngagement
+                                 reactionCount={post.reactionCount}
+                                 commentCount={post.commentCount}
+                                 topReactions={post.topReactions}
+                              />
+                              <div className="card_actions_right">
+                                 {post.sourceUrl && <SourceBadge url={post.sourceUrl} />}
+                                 <CardShareButton title={post.title} slug={post.slug} />
+                              </div>
+                           </div>
                         </motion.li>
                      ))}
                   </ul>
