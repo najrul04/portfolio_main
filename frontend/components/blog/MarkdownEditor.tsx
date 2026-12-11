@@ -17,6 +17,7 @@ import { RiDoubleQuotesL } from 'react-icons/ri';
 import { uploadImage, validateImageFile, validatePdfFile, validateVideoFile } from '@/lib/uploadImage';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 import { makePdfThumbnail } from '@/lib/pdfThumbnail';
+import { useDialog } from '@/components/ui/DialogProvider';
 
 // Preview is loaded lazily so react-markdown + remark-gfm (~55kb gzipped)
 // only ship to users who actually toggle preview. The /blog list and the
@@ -114,6 +115,7 @@ const MarkdownEditor = ({
    textareaLabel,
    textareaRef: externalTextareaRef,
 }: MarkdownEditorProps) => {
+   const { notify } = useDialog();
    const internalTextareaRef = useRef<HTMLTextAreaElement>(null);
    const textareaRef = externalTextareaRef ?? internalTextareaRef;
    const isWriting = variant === 'writing';
@@ -197,7 +199,7 @@ const MarkdownEditor = ({
       if (!file) return;
       const invalid = validateImageFile(file);
       if (invalid) {
-         window.alert(invalid);
+         void notify({ title: "That file can't be used", message: invalid });
          return;
       }
 
@@ -206,7 +208,7 @@ const MarkdownEditor = ({
          const url = await uploadImage(file);
          insertImageMarkdown(url, file.name.replace(/\.[^.]+$/, ''));
       } catch (err) {
-         window.alert(err instanceof Error ? err.message : 'Upload failed.');
+         void notify({ title: 'Upload failed', message: err instanceof Error ? err.message : 'Try again.' });
       } finally {
          setUploading(false);
       }
@@ -219,7 +221,7 @@ const MarkdownEditor = ({
       if (!file) return;
       const invalid = validatePdfFile(file);
       if (invalid) {
-         window.alert(invalid);
+         void notify({ title: "That file can't be used", message: invalid });
          return;
       }
 
@@ -232,7 +234,7 @@ const MarkdownEditor = ({
          const thumb = await makePdfThumbnail(file, name);
          insertImageMarkdown(thumb ? `${url}#pdf "${thumb}"` : `${url}#pdf`, name, true);
       } catch (err) {
-         window.alert(err instanceof Error ? err.message : 'Upload failed.');
+         void notify({ title: 'Upload failed', message: err instanceof Error ? err.message : 'Try again.' });
       } finally {
          setUploading(false);
       }
@@ -244,7 +246,7 @@ const MarkdownEditor = ({
       if (!file || !videoDialog) return;
       const invalid = target === 'video' ? validateVideoFile(file) : validateImageFile(file);
       if (invalid) {
-         window.alert(invalid);
+         void notify({ title: "That file can't be used", message: invalid });
          return;
       }
 
@@ -258,7 +260,7 @@ const MarkdownEditor = ({
             return { ...prev, url, title: prev.title || file.name.replace(/\.[^.]+$/, '') };
          });
       } catch (err) {
-         window.alert(err instanceof Error ? err.message : 'Upload failed.');
+         void notify({ title: 'Upload failed', message: err instanceof Error ? err.message : 'Try again.' });
       } finally {
          setVideoUploading(null);
       }

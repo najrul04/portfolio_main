@@ -29,7 +29,11 @@ import PostForm, {
 import TestimonialsPanel from '@/components/admin/TestimonialsPanel';
 import CommentsPanel from '@/components/admin/CommentsPanel';
 import LinkedInImportPanel from '@/components/admin/LinkedInImportPanel';
+import NotificationBell from '@/components/admin/NotificationBell';
+import PlatformCell from '@/components/admin/PlatformCell';
+import type { Platform } from '@/lib/platforms';
 import CoverImage from '@/components/blog/CoverImage';
+import { useDialog } from '@/components/ui/DialogProvider';
 
 interface AdminPost {
    id: string;
@@ -39,6 +43,8 @@ interface AdminPost {
    excerpt: string | null;
    thumbnailUrl: string | null;
    tags: string[] | null;
+   platform: Platform | null;
+   sourceUrl: string | null;
    published: boolean;
    publishedAt: string | null;
    scheduled: boolean;
@@ -276,6 +282,7 @@ const AdminHeader = ({ email, onLogout, section }: AdminHeaderProps) => (
          <h2>{SECTIONS.find((s) => s.id === section)?.heading}</h2>
       </div>
       <div className="admin_header_right">
+         <NotificationBell />
          <span className="admin_email" title={email ?? undefined}>
             {email}
          </span>
@@ -290,6 +297,7 @@ const AdminHeader = ({ email, onLogout, section }: AdminHeaderProps) => (
 type AdminMode = 'list' | 'new' | 'edit';
 
 const AdminPanel = ({ active }: { active: boolean }) => {
+   const { confirm, notify } = useDialog();
    const [mode, setMode] = useState<AdminMode>('list');
    const [editingId, setEditingId] = useState<string | null>(null);
    // true when the post was opened by clicking its row: the form starts in Preview.
@@ -372,7 +380,7 @@ const AdminPanel = ({ active }: { active: boolean }) => {
       } catch (err) {
          // GraphQL errors already surface via the mutation result; this catch
          // exists because Apollo throws on transport-level failures (network down).
-         window.alert(`Couldn't save: ${err instanceof Error ? err.message : 'Unknown error'}`);
+         void notify({ title: "Couldn't save", message: err instanceof Error ? err.message : 'Unknown error' });
       }
    };
 
@@ -381,16 +389,20 @@ const AdminPanel = ({ active }: { active: boolean }) => {
          await updatePost({ variables: { id: editingId, input } });
          goList();
       } catch (err) {
-         window.alert(`Couldn't save: ${err instanceof Error ? err.message : 'Unknown error'}`);
+         void notify({ title: "Couldn't save", message: err instanceof Error ? err.message : 'Unknown error' });
       }
    };
 
    const handleDelete = async (id: string) => {
-      if (!window.confirm('Delete this post? This cannot be undone.')) return;
+      const ok = await confirm({
+         title: 'Delete this post?',
+         message: 'Its comments and reactions go with it. This cannot be undone.',
+      });
+      if (!ok) return;
       try {
          await deletePost({ variables: { id } });
       } catch (err) {
-         window.alert(`Couldn't delete: ${err instanceof Error ? err.message : 'Unknown error'}`);
+         void notify({ title: "Couldn't delete", message: err instanceof Error ? err.message : 'Unknown error' });
       }
    };
 
@@ -404,7 +416,7 @@ const AdminPanel = ({ active }: { active: boolean }) => {
          await refetchList();
          setNow(Date.now());
       } catch (err) {
-         window.alert(`Couldn't toggle: ${err instanceof Error ? err.message : 'Unknown error'}`);
+         void notify({ title: "Couldn't toggle", message: err instanceof Error ? err.message : 'Unknown error' });
       }
    };
 
@@ -564,6 +576,7 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                      <tr>
                         <th className="admin_col_num">#</th>
                         <th>Title</th>
+                        <th className="admin_col_platform">Shared on</th>
                         <th className="admin_col_date">{DATE_HEADING[statusTab]}</th>
                         <th className="admin_col_actions">Actions</th>
                      </tr>
@@ -604,6 +617,13 @@ const AdminPanel = ({ active }: { active: boolean }) => {
                                     <div className="admin_post_slug text-light">/{post.slug}</div>
                                  </div>
                               </div>
+                           </td>
+                           <td className="admin_col_platform">
+                              <PlatformCell
+                                 postId={post.id}
+                                 platform={post.platform}
+                                 sourceUrl={post.sourceUrl}
+                              />
                            </td>
                            <td className="admin_col_date">
                               {statusTab === 'scheduled' ? (

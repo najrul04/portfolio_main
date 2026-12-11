@@ -14,6 +14,12 @@ import PostVideo from './PostVideo';
 import DateTimePicker from './DateTimePicker';
 import { addMissingPdfThumbnails } from '@/lib/pdfThumbnail';
 import SourceBadge from './SourceBadge';
+import PlatformBadge from './PlatformBadge';
+import { useQuery } from '@apollo/client';
+import PlatformPicker from './PlatformPicker';
+import { useDialog } from '@/components/ui/DialogProvider';
+import { guessPlatformKey, type Platform } from '@/lib/platforms';
+import { PLATFORMS } from '@/lib/graphql/queries';
 import { generateSlug } from '@/lib/utils/slug';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 
@@ -39,6 +45,7 @@ export interface PostFormInitial {
    coverImage?: string | null;
    coverVideo?: string | null;
    sourceUrl?: string | null;
+   platform?: Pick<Platform, 'id'> | null;
    tags?: string[] | null;
    content?: string | null;
    published?: boolean | null;
@@ -54,6 +61,7 @@ export interface PostFormValues {
    // Optional top-of-post video; coverImage is then its thumbnail.
    coverVideo: string | null;
    sourceUrl: string | null;
+   platformId: string | null;
    tags: string[];
    content: string;
    published: boolean;
@@ -72,6 +80,7 @@ interface PostDraft {
    coverImage: string;
    coverVideo: string;
    sourceUrl: string;
+   platform: string; // platform id, '' = only on this blog
    tags: string; // comma-separated string in the form, split on submit
    content: string;
    mode: PublishMode;
@@ -99,6 +108,7 @@ const emptyDraft: PostDraft = {
    coverImage: '',
    coverVideo: '',
    sourceUrl: '',
+   platform: '',
    tags: '',
    content: '',
    mode: 'draft',
@@ -137,6 +147,7 @@ const postToDraft = (post: PostFormInitial): PostDraft => ({
    coverImage: post.coverImage ?? '',
    coverVideo: post.coverVideo ?? '',
    sourceUrl: post.sourceUrl ?? '',
+   platform: post.platform?.id ?? '',
    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
    content: post.content ?? '',
    mode: modeFor(post),
@@ -235,6 +246,7 @@ const PostForm = ({
    draftKey,
    initialPreview = false,
 }: PostFormProps) => {
+   const { confirm } = useDialog();
    const storageKey = DRAFT_KEY_PREFIX + (draftKey ?? (initial?.id ? initial.id : 'new'));
    const isEditing = !!initial;
 
@@ -247,6 +259,10 @@ const PostForm = ({
    // stop auto-generating from the title (prevents clobbering their edit).
    const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
    const [scheduleError, setScheduleError] = useState<string | null>(null);
+   // Platforms for the "Shared on" picker (the admin can add more there).
+   const { data: platformsData } = useQuery<{ platforms: Platform[] }>(PLATFORMS);
+   const platforms = platformsData?.platforms ?? [];
+   const selectedPlatform = platforms.find((p) => p.id === draft.platform);
    const [formError, setFormError] = useState<string | null>(null);
    // True while embedded PDFs without a card thumbnail get one, just before saving.
    const [preparingMedia, setPreparingMedia] = useState(false);
@@ -407,8 +423,16 @@ const PostForm = ({
       requestAnimationFrame(() => document.getElementById(focusId)?.focus());
    };
 
-   const handleCancel = () => {
-      if (dirty && !window.confirm('Discard your unsaved changes to this post?')) return;
+   const handleCancel = async () => {
+      if (dirty) {
+         const ok = await confirm({
+            title: 'Discard your changes?',
+            message: 'Your unsaved edits to this post will be lost.',
+            confirmLabel: 'Discard',
+            cancelLabel: 'Keep editing',
+         });
+         if (!ok) return;
+      }
       discardedRef.current = true;
       removeStoredDraft(storageKey);
       onCancel();
@@ -487,6 +511,7 @@ const PostForm = ({
          coverImage: draft.coverImage.trim() || null,
          coverVideo: draft.coverVideo.trim() || null,
          sourceUrl: draft.sourceUrl.trim() || null,
+         platformId: draft.platform || null,
          tags: parseTags(draft.tags),
          content,
          published: draft.mode !== 'draft',
@@ -691,8 +716,16 @@ const PostForm = ({
                                  ))}
                               </div>
                            )}
-                           {isHttpUrl(draft.sourceUrl.trim()) && (
-                              <SourceBadge url={draft.sourceUrl.trim()} className="blog_source_link--inline" />
+                           {selectedPlatform ? (
+                              <PlatformBadge
+                                 platform={selectedPlatform}
+                                 url={isHttpUrl(draft.sourceUrl.trim()) ? draft.sourceUrl.trim() : null}
+                                 className="platform_badge--inline"
+                              />
+                           ) : (
+                              isHttpUrl(draft.sourceUrl.trim()) && (
+                                 <SourceBadge url={draft.sourceUrl.trim()} className="blog_source_link--inline" />
+                              )
                            )}
                         </div>
                         {draft.coverVideo ? (
@@ -818,20 +851,43 @@ const PostForm = ({
                      </small>
                   </label>
 
+                  <div className="blog_field">
+                     <span>
+                        Shared on <small className="text-light">(optional)</small>
+                     </span>
+                     <PlatformPicker
+                        platforms={platforms}
+                        value={draft.platform}
+                        onChange={setField('platform')}
+                        disabled={submitting}
+                     />
+                     <small className="text-light post_form_help">
+                        Shows the logo on the post cards and puts the post under that filter on /blog.
+                     </small>
+                  </div>
+
                   <label className="blog_field">
                      <span>
-                        Original post link <small className="text-light">(optional)</small>
+                        Link to the post there <small className="text-light">(optional, can be added later)</small>
                      </span>
                      <input
                         id="post_form_source"
                         type="url"
                         value={draft.sourceUrl}
-                        onChange={setField('sourceUrl')}
-                        placeholder="https://www.linkedin.com/posts/..."
+                        onChange={(e) => {
+                           const url = e.target.value;
+                           setField('sourceUrl')(url);
+                           // Pre-fill the picker from a recognisable link, but never
+                           // overwrite a platform the admin already chose.
+                           const key = guessPlatformKey(url.trim());
+                           const match = key ? platforms.find((p) => p.key === key) : undefined;
+                           if (match && !draft.platform) setField('platform')(match.id);
+                        }}
+                        placeholder="https://www.linkedin.com/posts/... or https://you.substack.com/p/..."
                         disabled={submitting}
                      />
                      <small className="text-light post_form_help">
-                        LinkedIn, Facebook, Instagram and so on. Shows a small platform logo on the post that links back to the original.
+                        Clicking the logo on the post opens this link. Without it, the logo shows but does not link anywhere.
                      </small>
                   </label>
                </div>

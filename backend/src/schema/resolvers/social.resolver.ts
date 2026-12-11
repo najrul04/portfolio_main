@@ -34,6 +34,8 @@ const MIN_BODY_CHARS = 2;
 const MAX_LINKS = 2;
 const ADMIN_COMMENTS_DEFAULT = 50;
 const ADMIN_COMMENTS_MAX = 200;
+const ACTIVITY_DEFAULT = 30;
+const ACTIVITY_MAX = 50;
 
 const badInput = (message: string) =>
    new GraphQLError(message, { extensions: { code: 'BAD_USER_INPUT' } });
@@ -280,6 +282,60 @@ export const socialResolvers = {
             postSlug: post.slug,
             postPublished: post.published,
          }));
+      },
+
+      // Notification feed for the admin bell. WHY built from the existing
+      // comment and reaction rows (no notifications table): nothing to keep in
+      // sync, and deleting a comment removes its notification for free. Read
+      // state is kept in the admin's browser (single admin).
+      adminActivity: async (
+         _: unknown,
+         { limit }: { limit?: number | null },
+         ctx: GraphQLContext
+      ) => {
+         requireAuth(ctx);
+         const take = Math.min(ACTIVITY_MAX, Math.max(1, limit ?? ACTIVITY_DEFAULT));
+         const post = { select: { title: true, slug: true } };
+         const [comments, reactions] = await Promise.all([
+            ctx.prisma.comment.findMany({
+               // Own replies are not news.
+               where: { isAuthor: false },
+               orderBy: { createdAt: 'desc' },
+               take,
+               include: { post },
+            }),
+            ctx.prisma.postReaction.findMany({
+               orderBy: { updatedAt: 'desc' },
+               take,
+               include: { post },
+            }),
+         ]);
+         const items = [
+            ...comments.map((c) => ({
+               id: `comment:${c.id}`,
+               kind: 'COMMENT' as const,
+               at: c.createdAt,
+               postTitle: c.post.title,
+               postSlug: c.post.slug,
+               name: c.name,
+               body: c.body,
+               reaction: null,
+            })),
+            ...reactions.map((r) => ({
+               id: `reaction:${r.id}`,
+               kind: 'REACTION' as const,
+               at: r.updatedAt,
+               postTitle: r.post.title,
+               postSlug: r.post.slug,
+               name: null,
+               body: null,
+               reaction: r.type,
+            })),
+         ];
+         return items
+            .sort((a, b) => b.at.getTime() - a.at.getTime())
+            .slice(0, take)
+            .map((i) => ({ ...i, at: i.at.toISOString() }));
       },
    },
 

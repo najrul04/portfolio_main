@@ -49,6 +49,10 @@
    );
    --blur-glass: 12px;
 
+   /* Platform brand colours (blog platform badges and filter). */
+   --color-brand-linkedin: #0a66c2;
+   --color-brand-substack: #ff6719;
+
    /* Status */
    --color-success: #22c55e;
    --color-danger: #ef4444;

@@ -4,7 +4,9 @@ import { useQuery } from '@apollo/client';
 import { AiOutlineArrowRight } from 'react-icons/ai';
 import { GlassTilt } from '@/components/ui';
 import { POSTS } from '@/lib/graphql/queries';
-import { stripMarkdown } from '@/lib/blogText';
+import { stripMarkdown, truncateText } from '@/lib/blogText';
+import PlatformBadge from '@/components/blog/PlatformBadge';
+import type { Platform } from '@/lib/platforms';
 import CoverImage from '@/components/blog/CoverImage';
 import CardEngagement from '@/components/blog/CardEngagement';
 import CardShareButton from '@/components/blog/CardShareButton';
@@ -27,6 +29,8 @@ interface LatestPost {
    thumbnailUrl: string | null;
    content: string;
    tags: string[];
+   sourceUrl: string | null;
+   platform: Platform | null;
    publishedAt: string | null;
    createdAt: string;
    reactionCount: number;
@@ -99,7 +103,9 @@ const LatestWriting = () => {
                                    {summary && <p className="latest_card_excerpt">{summary}</p>}
                                    {post.tags[0] && (
                                       <div className="latest_card_meta">
-                                         <span className="latest_card_tag">#{post.tags[0]}</span>
+                                         <span className="latest_card_tag" title={post.tags[0]}>
+                                            #{truncateText(post.tags[0])}
+                                         </span>
                                       </div>
                                    )}
                                 </a>
@@ -113,6 +119,9 @@ const LatestWriting = () => {
                                       topReactions={post.topReactions}
                                    />
                                    <div className="card_actions_right">
+                                      {post.platform && (
+                                         <PlatformBadge platform={post.platform} url={post.sourceUrl} />
+                                      )}
                                       <CardShareButton title={post.title} slug={post.slug} />
                                    </div>
                                 </div>

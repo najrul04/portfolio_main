@@ -3,6 +3,7 @@
 import { ApolloProvider } from '@apollo/client';
 import { apolloClient } from '@/lib/apollo-client';
 import { AuthProvider } from '@/lib/auth-context';
+import { DialogProvider } from '@/components/ui/DialogProvider';
 import type { ReactNode } from 'react';
 
 // WHY a single client wrapper: ApolloProvider and AuthProvider both need to run
@@ -12,7 +13,10 @@ import type { ReactNode } from 'react';
 export function Providers({ children }: { children: ReactNode }) {
    return (
       <ApolloProvider client={apolloClient}>
-         <AuthProvider>{children}</AuthProvider>
+         <AuthProvider>
+            {/* Themed confirm/alert popups (useDialog) for every page. */}
+            <DialogProvider>{children}</DialogProvider>
+         </AuthProvider>
       </ApolloProvider>
    );
 }

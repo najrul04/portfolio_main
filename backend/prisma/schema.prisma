@@ -27,9 +27,14 @@ model Post {
   // thumbnail (poster), so blog cards and link previews keep working.
   coverVideo String?
   // Link to the original social post (LinkedIn/FB/Instagram…) this blog post
-  // was adapted from. The frontend detects the platform from the hostname and
-  // shows the matching logo — no separate "platform" column to keep in sync.
+  // was adapted from. Its platform (logo + filter) is `platform` below.
   sourceUrl  String?
+  // Where the post was also published. Chosen in the admin rather than guessed
+  // from sourceUrl: Substack sites can use their own domain, and a LinkedIn
+  // post and a LinkedIn newsletter share linkedin.com. Drives the card logo
+  // and the /blog platform filter; the link itself can be added later.
+  platformId String?
+  platform   Platform?  @relation(fields: [platformId], references: [id], onDelete: SetNull)
   tags       String[] // Postgres native array — see note above
   published  Boolean  @default(false)
   // When the post goes (or went) live. Null for drafts never published.
@@ -47,9 +52,26 @@ model Post {
   // Public listing filters by published + publishedAt <= now and sorts by
   // publishedAt, so this index serves both.
   @@index([published, publishedAt])
+  // /blog platform filter.
+  @@index([platformId])
 }
 
 // LinkedIn-style reactions on a blog post.
+// Sites a post can also be published on (LinkedIn, Substack, ...). A table,
+// not an enum, so the admin can add a new one (name + logo) without a deploy.
+model Platform {
+  id        String   @id @default(uuid())
+  // URL-safe name, used by the /blog filter and to pick a built-in logo
+  // for the seeded ones (linkedin, linkedin-newsletter, substack).
+  key       String   @unique
+  name      String
+  // Uploaded logo for platforms added later; null = use the built-in icon.
+  logoUrl   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  posts     Post[]
+}
+
 enum ReactionType {
   LIKE
   LOVE

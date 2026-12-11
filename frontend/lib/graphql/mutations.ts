@@ -132,3 +132,38 @@ export const DELETE_COMMENT = gql`
       deleteComment(id: $id)
    }
 `;
+
+// Admin: add a platform (name + optional uploaded logo) to the "Shared on" list.
+export const CREATE_PLATFORM = gql`
+   mutation CreatePlatform($input: PlatformInput!) {
+      createPlatform(input: $input) {
+         id
+         key
+         name
+         logoUrl
+      }
+   }
+`;
+
+// Admin: remove a platform. Its posts are unlinked, nothing else changes.
+export const DELETE_PLATFORM = gql`
+   mutation DeletePlatform($id: ID!) {
+      deletePlatform(id: $id)
+   }
+`;
+
+// Admin: quick "Shared on" edit from the post list (platform + link only).
+export const SET_POST_PLATFORM = gql`
+   mutation SetPostPlatform($id: ID!, $platformId: ID, $sourceUrl: String) {
+      setPostPlatform(id: $id, platformId: $platformId, sourceUrl: $sourceUrl) {
+         id
+         sourceUrl
+         platform {
+            id
+            key
+            name
+            logoUrl
+         }
+      }
+   }
+`;

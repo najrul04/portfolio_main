@@ -9,8 +9,8 @@ import { gql } from '@apollo/client';
 // thumbnailUrl is server-computed: explicit coverImage if set, else first
 // image from the post content.
 export const POSTS = gql`
-   query Posts($page: Int, $perPage: Int, $tag: String, $search: String) {
-      posts(page: $page, perPage: $perPage, tag: $tag, search: $search) {
+   query Posts($page: Int, $perPage: Int, $tag: String, $search: String, $platform: String) {
+      posts(page: $page, perPage: $perPage, tag: $tag, search: $search, platform: $platform) {
          items {
             id
             number
@@ -19,6 +19,12 @@ export const POSTS = gql`
             excerpt
             thumbnailUrl
             sourceUrl
+            platform {
+               id
+               key
+               name
+               logoUrl
+            }
             # Fetched so the card can render a content preview when the post
             # has no thumbnail. Trade-off: list responses get bigger. Acceptable
             # for a personal blog (handful of posts); if the corpus grows, add
@@ -67,6 +73,12 @@ export const POST_BY_SLUG = gql`
          coverImage
          coverVideo
          sourceUrl
+         platform {
+            id
+            key
+            name
+            logoUrl
+         }
          tags
          publishedAt
          createdAt
@@ -87,6 +99,14 @@ export const ALL_POSTS = gql`
          # Cover, or the first image in the body: shown as the row thumbnail.
          thumbnailUrl
          tags
+         # "Shared on" column: which site the post is also on, and the link there.
+         sourceUrl
+         platform {
+            id
+            key
+            name
+            logoUrl
+         }
          published
          # scheduled = published with a future publishedAt (server-computed so
          # the badge doesn't depend on the admin's clock).
@@ -110,6 +130,12 @@ export const POST_BY_ID = gql`
          coverImage
          coverVideo
          sourceUrl
+         platform {
+            id
+            key
+            name
+            logoUrl
+         }
          tags
          published
          publishedAt
@@ -204,6 +230,34 @@ export const ADMIN_COMMENTS = gql`
          postTitle
          postSlug
          postPublished
+      }
+   }
+`;
+
+// Admin notification bell: newest visitor comments and reactions.
+export const ADMIN_ACTIVITY = gql`
+   query AdminActivity($limit: Int) {
+      adminActivity(limit: $limit) {
+         id
+         kind
+         at
+         postTitle
+         postSlug
+         name
+         body
+         reaction
+      }
+   }
+`;
+
+// Public: platforms for the /blog filter buttons and the admin picker.
+export const PLATFORMS = gql`
+   query Platforms {
+      platforms {
+         id
+         key
+         name
+         logoUrl
       }
    }
 `;

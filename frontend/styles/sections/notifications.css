@@ -1,0 +1,150 @@
+/* Admin notification bell (components/admin/NotificationBell.tsx): new likes
+   and comments since the admin last opened the panel. */
+
+.notif {
+   position: relative;
+   display: inline-flex;
+}
+
+.notif_btn {
+   position: relative;
+   display: inline-grid;
+   place-items: center;
+   width: 2.3rem;
+   height: 2.3rem;
+   border-radius: var(--radius-full);
+   font-size: 1.15rem;
+   color: var(--color-light);
+   background: transparent;
+   border: 1px solid transparent;
+   cursor: pointer;
+   transition: var(--transition);
+}
+
+.notif_btn:hover,
+.notif_btn[aria-expanded='true'] {
+   color: var(--color-white);
+   background: var(--color-accent-soft);
+   border-color: rgba(var(--color-accent-rgb), 0.35);
+}
+
+.notif_btn:focus-visible {
+   outline: none;
+   box-shadow: 0 0 0 3px rgba(var(--color-accent-rgb), 0.3);
+}
+
+.notif_count {
+   position: absolute;
+   top: -0.2rem;
+   right: -0.25rem;
+   min-width: 1.15rem;
+   height: 1.15rem;
+   padding: 0 0.3rem;
+   display: grid;
+   place-items: center;
+   border-radius: var(--radius-full);
+   font-size: 0.65rem;
+   font-weight: 600;
+   line-height: 1;
+   color: var(--color-white);
+   background: var(--color-danger);
+   box-shadow: 0 0 0 2px var(--color-bg-card);
+}
+
+.notif_panel {
+   position: absolute;
+   top: calc(100% + 0.6rem);
+   right: 0;
+   z-index: 50;
+   width: min(24rem, calc(100vw - 2rem));
+   max-height: 28rem;
+   display: flex;
+   flex-direction: column;
+   background: var(--color-bg-elevated);
+   border: 1px solid rgba(255, 255, 255, 0.1);
+   border-radius: 0.9rem;
+   box-shadow: var(--shadow-lg);
+   overflow: hidden;
+}
+
+.notif_head {
+   display: flex;
+   align-items: baseline;
+   justify-content: space-between;
+   padding: 0.85rem 1rem;
+   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.notif_empty {
+   padding: 1.5rem 1rem;
+   text-align: center;
+   font-size: 0.9rem;
+}
+
+.notif_list {
+   list-style: none;
+   margin: 0;
+   padding: 0.3rem;
+   overflow-y: auto;
+}
+
+.notif_link {
+   display: flex;
+   gap: 0.75rem;
+   padding: 0.65rem 0.7rem;
+   border-radius: 0.6rem;
+   color: var(--color-light);
+   font-size: 0.85rem;
+   line-height: 1.45;
+   transition: var(--transition);
+}
+
+.notif_link:hover,
+.notif_link:focus-visible {
+   background: rgba(255, 255, 255, 0.05);
+   color: var(--color-white);
+   outline: none;
+}
+
+.notif_item.is-new .notif_link {
+   background: var(--color-accent-soft);
+}
+
+.notif_icon {
+   flex: none;
+   display: grid;
+   place-items: center;
+   width: 2rem;
+   height: 2rem;
+   border-radius: var(--radius-full);
+   background: rgba(255, 255, 255, 0.06);
+   color: var(--color-primary);
+   font-size: 1rem;
+}
+
+.notif_text {
+   min-width: 0;
+   display: flex;
+   flex-direction: column;
+   gap: 0.15rem;
+}
+
+.notif_text strong {
+   color: var(--color-white);
+   font-weight: 500;
+}
+
+.notif_text em {
+   font-style: normal;
+   color: var(--color-white);
+}
+
+.notif_quote {
+   color: var(--color-light);
+   overflow-wrap: anywhere;
+}
+
+.notif_time {
+   font-size: 0.75rem;
+   opacity: 0.7;
+}

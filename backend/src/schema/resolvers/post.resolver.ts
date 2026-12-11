@@ -14,6 +14,7 @@ interface PostInput {
    coverImage?: string | null;
    coverVideo?: string | null;
    sourceUrl?: string | null;
+   platformId?: string | null;
    tags: string[];
    published?: boolean | null;
    // ISO string. Only meaningful when the post ends up published.
@@ -54,7 +55,7 @@ const resolvePublishedAt = (
 // Why centralize: every Post returned needs this; missing one would crash the resolver.
 // Generic so extra loaded data (the `_count` include) passes through to the
 // field resolvers in social.resolver.ts.
-const serializePost = <T extends Post>(post: T) => ({
+export const serializePost = <T extends Post>(post: T) => ({
    ...post,
    publishedAt: post.publishedAt ? post.publishedAt.toISOString() : null,
    createdAt: post.createdAt.toISOString(),
@@ -63,7 +64,11 @@ const serializePost = <T extends Post>(post: T) => ({
 
 // Comment + reaction totals loaded in the same query as the posts.
 // WHY: the list cards show both counts; a per-row count query would be N+1.
-const withCounts = { _count: { select: { reactions: true, comments: true } } } as const;
+// The platform row rides along too, so cards get their logo without a query each.
+const withCounts = {
+   _count: { select: { reactions: true, comments: true } },
+   platform: true,
+} as const;
 
 // Pulls the first markdown image URL out of a post body.
 // Why regex (not a markdown parser): we only need the first `![alt](url)` token
@@ -104,6 +109,7 @@ export const postResolvers = {
             perPage?: number | null;
             tag?: string | null;
             search?: string | null;
+            platform?: string | null; // platform key
          },
          ctx: GraphQLContext
       ) => {
@@ -121,6 +127,7 @@ export const postResolvers = {
          const where = {
             ...livePostWhere(),
             ...(tag ? { tags: { has: tag } } : {}),
+            ...(args.platform ? { platform: { key: args.platform } } : {}),
             ...(search
                ? {
                     OR: [
@@ -221,6 +228,7 @@ export const postResolvers = {
                coverImage: input.coverImage ?? null,
                coverVideo: input.coverVideo?.trim() || null,
                sourceUrl: input.sourceUrl?.trim() || null,
+               platformId: input.platformId || null,
                tags: normalizeTags(input.tags),
                published,
                publishedAt,
@@ -257,6 +265,7 @@ export const postResolvers = {
                coverImage: input.coverImage ?? null,
                coverVideo: input.coverVideo?.trim() || null,
                sourceUrl: input.sourceUrl?.trim() || null,
+               platformId: input.platformId || null,
                tags: normalizeTags(input.tags),
                // `?? undefined` so omitting `published` leaves it untouched
                // (passing null would clear it, which we don't want).
