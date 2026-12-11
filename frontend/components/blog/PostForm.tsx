@@ -12,6 +12,7 @@ import MarkdownEditor from './MarkdownEditor';
 import CoverImageField from './CoverImageField';
 import PostVideo from './PostVideo';
 import DateTimePicker from './DateTimePicker';
+import { addMissingPdfThumbnails } from '@/lib/pdfThumbnail';
 import SourceBadge from './SourceBadge';
 import { generateSlug } from '@/lib/utils/slug';
 import { useAutoGrow } from '@/lib/useAutoGrow';
@@ -247,6 +248,8 @@ const PostForm = ({
    const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
    const [scheduleError, setScheduleError] = useState<string | null>(null);
    const [formError, setFormError] = useState<string | null>(null);
+   // True while embedded PDFs without a card thumbnail get one, just before saving.
+   const [preparingMedia, setPreparingMedia] = useState(false);
    const [preview, setPreview] = useState(initialPreview);
    const [settingsOpen, setSettingsOpen] = useState(false);
    const [restored, setRestored] = useState(false);
@@ -421,9 +424,9 @@ const PostForm = ({
    // The form uses noValidate: native bubbles can't reach fields hidden by
    // preview mode or the collapsed settings panel (submit would silently do
    // nothing), so every rule is checked here with an inline message instead.
-   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (submitting) return;
+      if (submitting || preparingMedia) return;
 
       if (!draft.title.trim()) return failOn('Give your post a title.', 'post_form_title');
       if (!draft.excerpt.trim()) {
@@ -452,6 +455,20 @@ const PostForm = ({
       setScheduleError(null);
       setFormError(null);
 
+      // WHY on save: posts written before PDF thumbnails existed get one the
+      // next time they are saved, so their cards show the first page instead
+      // of text. Quick check first so posts without PDFs skip pdf.js entirely.
+      let content = draft.content;
+      if (/#pdf\)/.test(content)) {
+         setPreparingMedia(true);
+         try {
+            content = await addMissingPdfThumbnails(content);
+         } finally {
+            setPreparingMedia(false);
+         }
+         if (content !== draft.content) setDraft((prev) => ({ ...prev, content }));
+      }
+
       // Clear the backup now; it is put back if the save fails (see the
       // `submitting` effect). Without a `submitting` prop we can't observe the
       // request, so fall back to re-backing-up after a fixed delay.
@@ -471,7 +488,7 @@ const PostForm = ({
          coverVideo: draft.coverVideo.trim() || null,
          sourceUrl: draft.sourceUrl.trim() || null,
          tags: parseTags(draft.tags),
-         content: draft.content,
+         content,
          published: draft.mode !== 'draft',
          // Publish now sends null so an already-live post keeps its original
          // date instead of jumping to the top of the blog.
@@ -482,7 +499,9 @@ const PostForm = ({
    // The primary button names what it will do.
    const wasLive = !!initial?.published && !isFuture(initial?.publishedAt);
    const wasScheduled = !!initial?.published && isFuture(initial?.publishedAt);
-   const primaryLabel = submitting
+   const primaryLabel = preparingMedia
+      ? 'Preparing PDF preview…'
+      : submitting
       ? 'Saving…'
       : draft.mode === 'draft'
         ? 'Save draft'
@@ -612,7 +631,11 @@ const PostForm = ({
                   {preview ? <AiOutlineEdit aria-hidden /> : <AiOutlineEye aria-hidden />}
                   <span>{preview ? 'Edit' : 'Preview'}</span>
                </button>
-               <button type="submit" className="btn btn-primary post_editor_primary" disabled={submitting}>
+               <button
+                  type="submit"
+                  className="btn btn-primary post_editor_primary"
+                  disabled={submitting || preparingMedia}
+               >
                   {primaryLabel}
                </button>
             </div>

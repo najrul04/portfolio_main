@@ -33,6 +33,9 @@ export const POSTS = gql`
             # per post.
             reactionCount
             commentCount
+            # Up to 3 types for the card's stacked emojis. Batched server-side
+            # in one query for the whole page, so still no N+1.
+            topReactions
          }
          total
          page

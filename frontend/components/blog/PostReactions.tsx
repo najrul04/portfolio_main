@@ -6,7 +6,10 @@ import { POST_REACTIONS } from '@/lib/graphql/queries';
 import { REACT } from '@/lib/graphql/mutations';
 import { getVisitorId } from '@/lib/visitorId';
 
-export type ReactionType = 'LIKE' | 'LOVE' | 'HAHA' | 'INSIGHTFUL' | 'CELEBRATE' | 'WOW';
+import { REACTIONS, type ReactionType } from '@/lib/reactions';
+
+// Re-exported so existing imports of the type from this file keep working.
+export type { ReactionType };
 
 interface ReactionCount {
    type: ReactionType;
@@ -27,15 +30,6 @@ interface ReactResult {
    react: ReactionState & { postId: string };
 }
 
-// Same fixed order the backend returns.
-const REACTIONS: { type: ReactionType; emoji: string; label: string }[] = [
-   { type: 'LIKE', emoji: '👍', label: 'Like' },
-   { type: 'LOVE', emoji: '❤️', label: 'Love' },
-   { type: 'HAHA', emoji: '😂', label: 'Haha' },
-   { type: 'INSIGHTFUL', emoji: '💡', label: 'Insightful' },
-   { type: 'CELEBRATE', emoji: '👏', label: 'Celebrate' },
-   { type: 'WOW', emoji: '😮', label: 'Wow' },
-];
 
 const EMPTY: ReactionState = {
    counts: REACTIONS.map(({ type }) => ({ type, count: 0 })),

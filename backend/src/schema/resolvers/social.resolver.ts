@@ -64,7 +64,45 @@ interface CommentInput {
 
 // Shape of a Post row as returned by post.resolver.ts, with the optional
 // `_count` include used by list/detail queries.
-type PostParent = Post & { _count?: { reactions: number; comments: number } };
+type PostParent = Post & {
+   _count?: { reactions: number; comments: number };
+   // Preloaded by the posts list query (see loadTopReactions).
+   _topReactions?: ReactionType[];
+};
+
+// How many reaction types a card shows.
+const TOP_REACTIONS = 3;
+
+// Most-used types first; ties keep the fixed display order (Like, Love, ...).
+const topFromGroups = (groups: { type: ReactionType; _count: { _all: number } }[]): ReactionType[] =>
+   countsFromGroups(groups)
+      .counts.filter((c) => c.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, TOP_REACTIONS)
+      .map((c) => c.type);
+
+// Top reaction types for many posts in ONE groupBy.
+// WHY: list cards show them, and a per-post query would be N+1.
+export const loadTopReactions = async (
+   prisma: PrismaClient,
+   postIds: string[]
+): Promise<Map<string, ReactionType[]>> => {
+   const result = new Map<string, ReactionType[]>();
+   if (postIds.length === 0) return result;
+   const rows = await prisma.postReaction.groupBy({
+      by: ['postId', 'type'],
+      where: { postId: { in: postIds } },
+      _count: { _all: true },
+   });
+   const byPost = new Map<string, { type: ReactionType; _count: { _all: number } }[]>();
+   for (const row of rows) {
+      const list = byPost.get(row.postId) ?? [];
+      list.push({ type: row.type, _count: row._count });
+      byPost.set(row.postId, list);
+   }
+   for (const id of postIds) result.set(id, topFromGroups(byPost.get(id) ?? []));
+   return result;
+};
 
 // Public comment fields. WHY an explicit select: email must never leave the
 // DB on a public path, even by accident through a future schema change.
@@ -172,6 +210,17 @@ export const socialResolvers = {
             _count: { _all: true },
          });
          return countsFromGroups(groups).counts;
+      },
+
+      // Preloaded on lists; single-post queries fall back to one groupBy.
+      topReactions: async (parent: PostParent, _: unknown, ctx: GraphQLContext) => {
+         if (parent._topReactions) return parent._topReactions;
+         const groups = await ctx.prisma.postReaction.groupBy({
+            by: ['type'],
+            where: { postId: parent.id },
+            _count: { _all: true },
+         });
+         return topFromGroups(groups);
       },
 
       myReaction: async (

@@ -110,7 +110,11 @@ router.post(
       // Build absolute URL the client can drop straight into markdown.
       // Why absolute (not relative): the markdown rendered on /blog/[slug] needs to
       // work even if the frontend is ever hosted on a different origin from the API.
-      const baseUrl = `${req.protocol}://${req.get('host')}`;
+      // WHY PUBLIC_API_URL first: the local backend writes to the same database as
+      // the live site, so an upload made on localhost must still be saved with the
+      // public address, or it breaks on najrul.com. Falls back to the request host.
+      const baseUrl =
+         process.env.PUBLIC_API_URL?.replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
       res.status(201).json({
          ...image,
          url: `${baseUrl}/images/${image.id}`,
