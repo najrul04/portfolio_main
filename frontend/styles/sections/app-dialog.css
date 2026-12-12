@@ -1,0 +1,131 @@
+/* Themed confirm / message popup (components/ui/DialogProvider.tsx), used
+   instead of the browser's window.confirm and window.alert. */
+
+.app_dialog_backdrop {
+   position: fixed;
+   inset: 0;
+   z-index: 1000; /* above sticky bars, the nav and the editor's own dialogs */
+   display: grid;
+   place-items: center;
+   padding: 1rem;
+   background: rgba(0, 0, 0, 0.6);
+   backdrop-filter: blur(6px);
+   animation: app_dialog_fade 160ms ease-out;
+}
+
+.app_dialog {
+   --dialog-tone: var(--color-primary);
+   width: min(26rem, 100%);
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   text-align: center;
+   gap: 0.6rem;
+   padding: 1.75rem 1.5rem 1.4rem;
+   background: linear-gradient(180deg, var(--color-bg-elevated), var(--color-bg-card));
+   border: 1px solid rgba(255, 255, 255, 0.1);
+   border-radius: 1rem;
+   box-shadow: var(--shadow-lg);
+   animation: app_dialog_pop 200ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.app_dialog--danger,
+.app_dialog--error {
+   --dialog-tone: var(--color-danger);
+}
+
+.app_dialog_icon {
+   display: grid;
+   place-items: center;
+   width: 3rem;
+   height: 3rem;
+   margin-bottom: 0.25rem;
+   border-radius: var(--radius-full);
+   font-size: 1.4rem;
+   color: var(--dialog-tone);
+   background: color-mix(in srgb, var(--dialog-tone) 14%, transparent);
+   border: 1px solid color-mix(in srgb, var(--dialog-tone) 35%, transparent);
+}
+
+.app_dialog_title {
+   margin: 0;
+   font-size: 1.1rem;
+   font-weight: 600;
+   color: var(--color-white);
+}
+
+.app_dialog_message {
+   margin: 0;
+   font-size: 0.9rem;
+   line-height: 1.55;
+   color: var(--color-light);
+   overflow-wrap: anywhere;
+}
+
+.app_dialog_actions {
+   display: flex;
+   gap: 0.6rem;
+   width: 100%;
+   margin-top: 0.9rem;
+}
+
+.app_dialog_btn {
+   flex: 1;
+   padding: 0.65rem 1rem;
+   border-radius: var(--radius-full);
+   font-size: 0.9rem;
+   font-weight: 500;
+   cursor: pointer;
+   transition: var(--transition);
+}
+
+.app_dialog_btn:focus-visible {
+   outline: none;
+   box-shadow: 0 0 0 3px rgba(var(--color-accent-rgb), 0.35);
+}
+
+.app_dialog_btn--ghost {
+   color: var(--color-light);
+   background: rgba(255, 255, 255, 0.04);
+   border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.app_dialog_btn--ghost:hover {
+   color: var(--color-white);
+   background: rgba(255, 255, 255, 0.08);
+}
+
+.app_dialog_btn--danger {
+   color: var(--color-white);
+   background: var(--color-danger);
+   border: 1px solid var(--color-danger);
+}
+
+.app_dialog_btn--danger:hover {
+   filter: brightness(0.9);
+}
+
+.app_dialog_btn--primary {
+   color: var(--color-white);
+   background: var(--color-primary-linear);
+   border: 1px solid transparent;
+}
+
+.app_dialog_btn--primary:hover {
+   filter: brightness(1.1);
+}
+
+@keyframes app_dialog_fade {
+   from { opacity: 0; }
+}
+
+@keyframes app_dialog_pop {
+   from { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+   .app_dialog_backdrop,
+   .app_dialog {
+      animation: none;
+   }
+}

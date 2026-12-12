@@ -9,6 +9,7 @@ import {
    DELETE_TESTIMONIAL,
    SET_TESTIMONIAL_STATUS,
 } from '@/lib/graphql/mutations';
+import { useDialog } from '@/components/ui/DialogProvider';
 
 type TestimonialStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 type StatusFilter = 'all' | TestimonialStatus;
@@ -54,6 +55,7 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 // Moderation view for visitor-submitted testimonials. Fetches every status
 // once (the list is small) and filters in the browser, like the posts list.
 const TestimonialsPanel = () => {
+   const { confirm, notify } = useDialog();
    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
    const { data, loading, error } = useQuery<TestimonialsResult>(TESTIMONIALS, {
       fetchPolicy: 'cache-and-network',
@@ -72,36 +74,39 @@ const TestimonialsPanel = () => {
       try {
          // errorPolicy 'all' resolves GraphQL errors instead of throwing.
          const result = await setStatus({ variables: { id, status } });
-         if (result.errors?.length) window.alert(`Couldn't update: ${result.errors[0].message}`);
+         if (result.errors?.length) void notify({ title: "Couldn't update", message: result.errors[0].message });
       } catch (err) {
-         window.alert(`Couldn't update: ${errorText(err)}`);
+         void notify({ title: "Couldn't update", message: errorText(err) });
       }
    };
 
    const handleDelete = async (id: string, name: string) => {
-      if (!window.confirm(`Delete the testimonial from ${name}? This cannot be undone.`)) return;
+      const ok = await confirm({
+         title: `Delete ${name}'s testimonial?`,
+         message: 'This cannot be undone.',
+      });
+      if (!ok) return;
       try {
          const result = await deleteTestimonial({ variables: { id } });
-         if (result.errors?.length) window.alert(`Couldn't delete: ${result.errors[0].message}`);
+         if (result.errors?.length) void notify({ title: "Couldn't delete", message: result.errors[0].message });
       } catch (err) {
-         window.alert(`Couldn't delete: ${errorText(err)}`);
+         void notify({ title: "Couldn't delete", message: errorText(err) });
       }
    };
 
    // Spam clean-up: one click instead of deleting junk rows one by one.
    const handleDeletePending = async (count: number) => {
-      if (
-         !window.confirm(
-            `Delete all ${count} pending testimonial${count === 1 ? '' : 's'}? This cannot be undone.`,
-         )
-      ) {
-         return;
-      }
+      const ok = await confirm({
+         title: `Delete all ${count} pending testimonial${count === 1 ? '' : 's'}?`,
+         message: 'Handy for clearing spam. This cannot be undone.',
+         confirmLabel: 'Delete all',
+      });
+      if (!ok) return;
       try {
          const result = await deletePending();
-         if (result.errors?.length) window.alert(`Couldn't delete: ${result.errors[0].message}`);
+         if (result.errors?.length) void notify({ title: "Couldn't delete", message: result.errors[0].message });
       } catch (err) {
-         window.alert(`Couldn't delete: ${errorText(err)}`);
+         void notify({ title: "Couldn't delete", message: errorText(err) });
       }
    };
 

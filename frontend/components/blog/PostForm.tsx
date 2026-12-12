@@ -14,6 +14,14 @@ import PostVideo from './PostVideo';
 import DateTimePicker from './DateTimePicker';
 import { addMissingPdfThumbnails } from '@/lib/pdfThumbnail';
 import SourceBadge from './SourceBadge';
+import PlatformBadge from './PlatformBadge';
+import { useQuery } from '@apollo/client';
+import PlatformPicker from './PlatformPicker';
+import GroupPicker from './GroupPicker';
+import type { PostGroup } from '@/lib/groups';
+import { useDialog } from '@/components/ui/DialogProvider';
+import { guessPlatformKey, type Platform } from '@/lib/platforms';
+import { GROUPS, PLATFORMS } from '@/lib/graphql/queries';
 import { generateSlug } from '@/lib/utils/slug';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 
@@ -39,6 +47,8 @@ export interface PostFormInitial {
    coverImage?: string | null;
    coverVideo?: string | null;
    sourceUrl?: string | null;
+   platform?: Pick<Platform, 'id'> | null;
+   group?: Pick<PostGroup, 'id'> | null;
    tags?: string[] | null;
    content?: string | null;
    published?: boolean | null;
@@ -54,6 +64,8 @@ export interface PostFormValues {
    // Optional top-of-post video; coverImage is then its thumbnail.
    coverVideo: string | null;
    sourceUrl: string | null;
+   platformId: string | null;
+   groupId: string | null;
    tags: string[];
    content: string;
    published: boolean;
@@ -62,8 +74,10 @@ export interface PostFormValues {
    publishedAt: string | null;
 }
 
-// Draft = hidden, Publish now = live immediately, Schedule = live at a chosen time.
-type PublishMode = 'draft' | 'now' | 'schedule';
+// Draft = hidden, Publish now = live immediately, Schedule = live at a chosen
+// future time, Earlier date = live now but dated in the past (a post first
+// shared elsewhere, e.g. LinkedIn months ago), so it sits in date order.
+type PublishMode = 'draft' | 'now' | 'schedule' | 'past';
 
 interface PostDraft {
    title: string;
@@ -72,10 +86,14 @@ interface PostDraft {
    coverImage: string;
    coverVideo: string;
    sourceUrl: string;
+   platform: string; // platform id, '' = only on this blog
+   group: string; // group id, '' = no group
    tags: string; // comma-separated string in the form, split on submit
    content: string;
    mode: PublishMode;
-   scheduleAt: string; // datetime-local value "YYYY-MM-DDTHH:mm" in the browser's timezone
+   // "YYYY-MM-DDTHH:mm" in the browser's timezone. The chosen time for both
+   // Schedule (future) and Earlier date (past); only one is shown at a time.
+   scheduleAt: string;
 }
 
 interface PostFormProps {
@@ -99,6 +117,8 @@ const emptyDraft: PostDraft = {
    coverImage: '',
    coverVideo: '',
    sourceUrl: '',
+   platform: '',
+   group: '',
    tags: '',
    content: '',
    mode: 'draft',
@@ -106,7 +126,7 @@ const emptyDraft: PostDraft = {
 };
 
 const DRAFT_FIELDS = Object.keys(emptyDraft) as (keyof PostDraft)[];
-const PUBLISH_MODES: PublishMode[] = ['draft', 'now', 'schedule'];
+const PUBLISH_MODES: PublishMode[] = ['draft', 'now', 'schedule', 'past'];
 
 // <input type="datetime-local"> works in local wall-clock time with no zone,
 // so convert by hand: ISO instant -> local "YYYY-MM-DDTHH:mm".
@@ -127,6 +147,11 @@ const PUBLISH_OPTIONS: { mode: PublishMode; label: string; help: string }[] = [
    { mode: 'draft', label: 'Draft', help: 'Visible only to you.' },
    { mode: 'now', label: 'Publish now', help: 'Live on the blog as soon as you save.' },
    { mode: 'schedule', label: 'Schedule', help: 'Goes live automatically at the time you pick.' },
+   {
+      mode: 'past',
+      label: 'Earlier date',
+      help: 'Live now, dated in the past. For posts first shared elsewhere.',
+   },
 ];
 
 // Convert a stored post (from GraphQL) → form-friendly draft.
@@ -137,6 +162,8 @@ const postToDraft = (post: PostFormInitial): PostDraft => ({
    coverImage: post.coverImage ?? '',
    coverVideo: post.coverVideo ?? '',
    sourceUrl: post.sourceUrl ?? '',
+   platform: post.platform?.id ?? '',
+   group: post.group?.id ?? '',
    tags: Array.isArray(post.tags) ? post.tags.join(', ') : '',
    content: post.content ?? '',
    mode: modeFor(post),
@@ -235,6 +262,7 @@ const PostForm = ({
    draftKey,
    initialPreview = false,
 }: PostFormProps) => {
+   const { confirm } = useDialog();
    const storageKey = DRAFT_KEY_PREFIX + (draftKey ?? (initial?.id ? initial.id : 'new'));
    const isEditing = !!initial;
 
@@ -247,6 +275,12 @@ const PostForm = ({
    // stop auto-generating from the title (prevents clobbering their edit).
    const [slugTouched, setSlugTouched] = useState(!!initial?.slug);
    const [scheduleError, setScheduleError] = useState<string | null>(null);
+   // Platforms for the "Shared on" picker (the admin can add more there).
+   const { data: platformsData } = useQuery<{ platforms: Platform[] }>(PLATFORMS);
+   const platforms = platformsData?.platforms ?? [];
+   const selectedPlatform = platforms.find((p) => p.id === draft.platform);
+   const { data: groupsData } = useQuery<{ groups: PostGroup[] }>(GROUPS);
+   const groups = groupsData?.groups ?? [];
    const [formError, setFormError] = useState<string | null>(null);
    // True while embedded PDFs without a card thumbnail get one, just before saving.
    const [preparingMedia, setPreparingMedia] = useState(false);
@@ -384,7 +418,21 @@ const PostForm = ({
 
    const setMode = (mode: PublishMode) => {
       setScheduleError(null);
-      setDraft((prev) => ({ ...prev, mode }));
+      setDraft((prev) => {
+         // The time field is shared by Schedule and Earlier date; drop a value
+         // that's on the wrong side of now for the new mode.
+         let scheduleAt = prev.scheduleAt;
+         const at = scheduleAt ? new Date(scheduleAt).getTime() : NaN;
+         if (mode === 'schedule' && !(at > Date.now())) scheduleAt = '';
+         if (mode === 'past') {
+            if (!(at <= Date.now())) scheduleAt = '';
+            // Editing a live post: start from its current date.
+            if (!scheduleAt && initial?.published && initial.publishedAt && !isFuture(initial.publishedAt)) {
+               scheduleAt = toLocalInput(new Date(initial.publishedAt));
+            }
+         }
+         return { ...prev, mode, scheduleAt };
+      });
    };
 
    // Enter in the single-line-looking title/subtitle moves on instead of
@@ -407,8 +455,16 @@ const PostForm = ({
       requestAnimationFrame(() => document.getElementById(focusId)?.focus());
    };
 
-   const handleCancel = () => {
-      if (dirty && !window.confirm('Discard your unsaved changes to this post?')) return;
+   const handleCancel = async () => {
+      if (dirty) {
+         const ok = await confirm({
+            title: 'Discard your changes?',
+            message: 'Your unsaved edits to this post will be lost.',
+            confirmLabel: 'Discard',
+            cancelLabel: 'Keep editing',
+         });
+         if (!ok) return;
+      }
       discardedRef.current = true;
       removeStoredDraft(storageKey);
       onCancel();
@@ -452,6 +508,20 @@ const PostForm = ({
          }
          publishedAt = at.toISOString();
       }
+      if (draft.mode === 'past') {
+         const at = draft.scheduleAt ? new Date(draft.scheduleAt) : null;
+         if (!at || Number.isNaN(at.getTime())) {
+            const msg = 'Pick the date it was first posted.';
+            setScheduleError(msg);
+            return failOn(msg, 'post_form_schedule_input', true);
+         }
+         if (at.getTime() > Date.now()) {
+            const msg = "That date is in the future. Pick an earlier one, or choose Schedule.";
+            setScheduleError(msg);
+            return failOn(msg, 'post_form_schedule_input', true);
+         }
+         publishedAt = at.toISOString();
+      }
       setScheduleError(null);
       setFormError(null);
 
@@ -487,6 +557,8 @@ const PostForm = ({
          coverImage: draft.coverImage.trim() || null,
          coverVideo: draft.coverVideo.trim() || null,
          sourceUrl: draft.sourceUrl.trim() || null,
+         platformId: draft.platform || null,
+         groupId: draft.group || null,
          tags: parseTags(draft.tags),
          content,
          published: draft.mode !== 'draft',
@@ -528,7 +600,7 @@ const PostForm = ({
    const modeLabel = PUBLISH_OPTIONS.find((o) => o.mode === draft.mode)?.label ?? '';
    const tags = parseTags(draft.tags);
    const previewDate =
-      draft.mode === 'schedule' && draft.scheduleAt
+      (draft.mode === 'schedule' || draft.mode === 'past') && draft.scheduleAt
          ? new Date(draft.scheduleAt)
          : initial?.publishedAt && wasLive
            ? new Date(initial.publishedAt)
@@ -691,8 +763,16 @@ const PostForm = ({
                                  ))}
                               </div>
                            )}
-                           {isHttpUrl(draft.sourceUrl.trim()) && (
-                              <SourceBadge url={draft.sourceUrl.trim()} className="blog_source_link--inline" />
+                           {selectedPlatform ? (
+                              <PlatformBadge
+                                 platform={selectedPlatform}
+                                 url={isHttpUrl(draft.sourceUrl.trim()) ? draft.sourceUrl.trim() : null}
+                                 className="platform_badge--inline"
+                              />
+                           ) : (
+                              isHttpUrl(draft.sourceUrl.trim()) && (
+                                 <SourceBadge url={draft.sourceUrl.trim()} className="blog_source_link--inline" />
+                              )
                            )}
                         </div>
                         {draft.coverVideo ? (
@@ -756,11 +836,13 @@ const PostForm = ({
                         ))}
                      </div>
 
-                     {draft.mode === 'schedule' && (
+                     {(draft.mode === 'schedule' || draft.mode === 'past') && (
                         // The label wraps only the text and the input so the hint and error are
                         // announced as the input's description (aria-describedby), not its name.
                         <div className="blog_field post_form_schedule">
-                           <label htmlFor="post_form_schedule_input">Publish at</label>
+                           <label htmlFor="post_form_schedule_input">
+                              {draft.mode === 'past' ? 'Originally posted on' : 'Publish at'}
+                           </label>
                            <DateTimePicker
                               id="post_form_schedule_input"
                               value={draft.scheduleAt}
@@ -771,6 +853,7 @@ const PostForm = ({
                               }}
                               invalid={!!scheduleError}
                               disabled={submitting}
+                              direction={draft.mode === 'past' ? 'past' : 'future'}
                               describedBy={
                                  scheduleError
                                     ? 'post_form_schedule_hint post_form_schedule_error'
@@ -778,7 +861,9 @@ const PostForm = ({
                               }
                            />
                            <small id="post_form_schedule_hint" className="text-light post_form_help">
-                              Time is in your timezone ({timeZone}). The post appears on the blog automatically once this time passes.
+                              {draft.mode === 'past'
+                                 ? `Time is in your timezone (${timeZone}). The post goes live now but shows this date, and sits among your older posts by date.`
+                                 : `Time is in your timezone (${timeZone}). The post appears on the blog automatically once this time passes.`}
                            </small>
                            {scheduleError && (
                               <small id="post_form_schedule_error" className="post_form_error" role="alert">
@@ -818,20 +903,58 @@ const PostForm = ({
                      </small>
                   </label>
 
+                  <div className="blog_field">
+                     <span>
+                        Group <small className="text-light">(optional)</small>
+                     </span>
+                     <GroupPicker
+                        groups={groups}
+                        value={draft.group}
+                        onChange={setField('group')}
+                        disabled={submitting}
+                     />
+                     <small className="text-light post_form_help">
+                        A topic or series, like AI Engineering. Shows on the cards and as a filter on /blog.
+                     </small>
+                  </div>
+
+                  <div className="blog_field">
+                     <span>
+                        Shared on <small className="text-light">(optional)</small>
+                     </span>
+                     <PlatformPicker
+                        platforms={platforms}
+                        value={draft.platform}
+                        onChange={setField('platform')}
+                        disabled={submitting}
+                     />
+                     <small className="text-light post_form_help">
+                        Shows the logo on the post cards and puts the post under that filter on /blog.
+                     </small>
+                  </div>
+
                   <label className="blog_field">
                      <span>
-                        Original post link <small className="text-light">(optional)</small>
+                        Link to the post there <small className="text-light">(optional, can be added later)</small>
                      </span>
                      <input
                         id="post_form_source"
                         type="url"
                         value={draft.sourceUrl}
-                        onChange={setField('sourceUrl')}
-                        placeholder="https://www.linkedin.com/posts/..."
+                        onChange={(e) => {
+                           const url = e.target.value;
+                           setField('sourceUrl')(url);
+                           // Pre-fill the picker from a recognisable link, but never
+                           // overwrite a platform the admin already chose.
+                           const key = guessPlatformKey(url.trim());
+                           const match = key ? platforms.find((p) => p.key === key) : undefined;
+                           if (match && !draft.platform) setField('platform')(match.id);
+                        }}
+                        placeholder="https://www.linkedin.com/posts/... or https://you.substack.com/p/..."
                         disabled={submitting}
                      />
                      <small className="text-light post_form_help">
-                        LinkedIn, Facebook, Instagram and so on. Shows a small platform logo on the post that links back to the original.
+                        Clicking the logo on the post opens this link. Without it, the logo shows but does not link anywhere.
                      </small>
                   </label>
                </div>

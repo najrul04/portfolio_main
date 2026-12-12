@@ -928,3 +928,21 @@
       animation: none;
    }
 }
+
+/* Infinite scroll on /blog: the "loading more" skeleton row sits one list-gap
+   below the loaded cards, the sentinel is an invisible trigger, and a quiet
+   line marks the end. */
+.blog_list + .blog_list {
+   margin-top: 1rem;
+}
+
+.blog_load_sentinel {
+   height: 1px;
+}
+
+.blog_end {
+   margin-top: 2rem;
+   text-align: center;
+   font-size: 0.85rem;
+   opacity: 0.7;
+}

@@ -15,3 +15,10 @@ export const stripMarkdown = (md: string): string =>
       .replace(/[*_~]+/g, '')               // bold/italic/strike chars
       .replace(/\s+/g, ' ')                 // collapse whitespace
       .trim();
+
+// Keywords (tags) longer than this end in "..." on cards. WHY: one long tag
+// used to stretch its card, so cards in a row ended up different sizes.
+export const TAG_MAX_CHARS = 30;
+
+export const truncateText = (text: string, max = TAG_MAX_CHARS): string =>
+   text.length > max ? `${text.slice(0, max).trimEnd()}...` : text;

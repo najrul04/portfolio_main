@@ -6,6 +6,7 @@ import { AiOutlineDelete } from 'react-icons/ai';
 import { useAuth } from '@/lib/auth-context';
 import { COMMENTS } from '@/lib/graphql/queries';
 import { ADD_COMMENT, DELETE_COMMENT } from '@/lib/graphql/mutations';
+import { useDialog } from '@/components/ui/DialogProvider';
 
 interface PostComment {
    id: string;
@@ -89,6 +90,7 @@ interface PostCommentsProps {
 }
 
 const PostComments = ({ postId }: PostCommentsProps) => {
+   const { confirm, notify } = useDialog();
    const { isAuthenticated } = useAuth();
    const [name, setName] = useState('');
    const [email, setEmail] = useState('');
@@ -162,7 +164,11 @@ const PostComments = ({ postId }: PostCommentsProps) => {
    };
 
    const handleDelete = async (comment: PostComment) => {
-      if (!window.confirm(`Delete the comment from ${comment.name}? This cannot be undone.`)) return;
+      const ok = await confirm({
+         title: `Delete ${comment.name}'s comment?`,
+         message: 'It will disappear from the post. This cannot be undone.',
+      });
+      if (!ok) return;
       try {
          const result = await deleteComment({
             variables: { id: comment.id },
@@ -174,9 +180,9 @@ const PostComments = ({ postId }: PostCommentsProps) => {
                );
             },
          });
-         if (result.errors?.length) window.alert(`Couldn't delete: ${result.errors[0].message}`);
+         if (result.errors?.length) void notify({ title: "Couldn't delete", message: result.errors[0].message });
       } catch (err) {
-         window.alert(`Couldn't delete: ${err instanceof Error ? err.message : 'Unknown error'}`);
+         void notify({ title: "Couldn't delete", message: err instanceof Error ? err.message : 'Unknown error' });
       }
    };
 
