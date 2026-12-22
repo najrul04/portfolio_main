@@ -606,6 +606,38 @@
    font-size: var(--text-sm);
 }
 
+.cover_field_compress {
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   gap: var(--space-1);
+   margin-top: var(--space-2);
+}
+
+/* Also used by the editor's video dialog. */
+.compress_progress {
+   appearance: none;
+   width: 100%;
+   height: var(--space-2);
+   border: none;
+   border-radius: var(--radius-full);
+   background: var(--color-border);
+   overflow: hidden;
+}
+
+/* Separate rules: a browser drops a whole rule if it doesn't know one selector. */
+.compress_progress::-webkit-progress-bar {
+   background: var(--color-border);
+}
+
+.compress_progress::-webkit-progress-value {
+   background: var(--color-accent);
+}
+
+.compress_progress::-moz-progress-bar {
+   background: var(--color-accent);
+}
+
 .cover_field_error {
    margin-top: var(--space-2);
    color: var(--color-danger);

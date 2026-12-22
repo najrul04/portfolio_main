@@ -15,6 +15,7 @@ import {
 import { BiHeading } from 'react-icons/bi';
 import { RiDoubleQuotesL } from 'react-icons/ri';
 import { uploadImage, validateImageFile, validatePdfFile, validateVideoFile } from '@/lib/uploadImage';
+import { useVideoCompression } from '@/lib/useVideoCompression';
 import { useAutoGrow } from '@/lib/useAutoGrow';
 import { makePdfThumbnail } from '@/lib/pdfThumbnail';
 import { useDialog } from '@/components/ui/DialogProvider';
@@ -126,6 +127,7 @@ const MarkdownEditor = ({
    const posterInputRef = useRef<HTMLInputElement>(null);
    const [videoDialog, setVideoDialog] = useState<VideoDialogState | null>(null);
    const [videoUploading, setVideoUploading] = useState<VideoUploadTarget>(null);
+   const { percent: compressPercent, fitVideo, cancel: cancelCompression } = useVideoCompression();
    const [tab, setTab] = useState<'write' | 'preview'>('write');
    const [imageDialog, setImageDialog] = useState<ImageDialogState | null>(null);
    const [uploading, setUploading] = useState(false);
@@ -252,7 +254,9 @@ const MarkdownEditor = ({
 
       setVideoUploading(target);
       try {
-         const url = await uploadImage(file);
+         const ready = target === 'video' ? await fitVideo(file) : file;
+         if (!ready) return; // cancelled while compressing
+         const url = await uploadImage(ready);
          // Functional update: the dialog may have been edited while uploading.
          setVideoDialog((prev) => {
             if (!prev) return prev;
@@ -560,8 +564,25 @@ const MarkdownEditor = ({
                      onClick={() => videoInputRef.current?.click()}
                      disabled={videoUploading !== null}
                   >
-                     {videoUploading === 'video' ? 'Uploading video…' : 'Upload video from this device'}
+                     {compressPercent !== null
+                        ? `Compressing video… ${compressPercent}%`
+                        : videoUploading === 'video'
+                          ? 'Uploading video…'
+                          : 'Upload video from this device'}
                   </button>
+                  {compressPercent !== null && (
+                     <>
+                        <progress
+                           className="compress_progress"
+                           value={compressPercent}
+                           max={100}
+                           aria-label="Compressing video"
+                        />
+                        <p className="cover_field_hint">
+                           Over 50MB, so it is being made smaller. Keep this tab open.
+                        </p>
+                     </>
+                  )}
                   <input
                      ref={videoInputRef}
                      type="file"
@@ -619,8 +640,9 @@ const MarkdownEditor = ({
                      <button
                         type="button"
                         className="btn"
-                        onClick={() => setVideoDialog(null)}
-                        disabled={videoUploading !== null}
+                        // While compressing, Cancel stops that and keeps the dialog open.
+                        onClick={() => (compressPercent !== null ? cancelCompression() : setVideoDialog(null))}
+                        disabled={videoUploading !== null && compressPercent === null}
                      >
                         Cancel
                      </button>

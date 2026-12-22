@@ -49,15 +49,10 @@ export const validatePdfFile = (file: File): string | null => {
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
+// No size check: bigger videos are compressed to fit (lib/useVideoCompression.ts).
 export const validateVideoFile = (file: File): string | null => {
    if (!VIDEO_TYPES.includes(file.type)) {
       return 'That file is not a supported video. Pick an MP4, WebM or MOV file.';
-   }
-   if (file.size > MAX_VIDEO_BYTES) {
-      return (
-         `Video is too large (${toMb(file.size)}MB). ` +
-         `Max ${MAX_VIDEO_BYTES / 1024 / 1024}MB. Compress it first or paste a video link instead.`
-      );
    }
    return null;
 };

@@ -284,6 +284,9 @@ const PostForm = ({
    const [formError, setFormError] = useState<string | null>(null);
    // True while embedded PDFs without a card thumbnail get one, just before saving.
    const [preparingMedia, setPreparingMedia] = useState(false);
+   // WHY block saving: compressing a big cover video takes minutes, and saving
+   // meanwhile would publish the post without it.
+   const [coverBusy, setCoverBusy] = useState(false);
    const [preview, setPreview] = useState(initialPreview);
    const [settingsOpen, setSettingsOpen] = useState(false);
    const [restored, setRestored] = useState(false);
@@ -482,7 +485,7 @@ const PostForm = ({
    // nothing), so every rule is checked here with an inline message instead.
    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
-      if (submitting || preparingMedia) return;
+      if (submitting || preparingMedia || coverBusy) return;
 
       if (!draft.title.trim()) return failOn('Give your post a title.', 'post_form_title');
       if (!draft.excerpt.trim()) {
@@ -573,6 +576,8 @@ const PostForm = ({
    const wasScheduled = !!initial?.published && isFuture(initial?.publishedAt);
    const primaryLabel = preparingMedia
       ? 'Preparing PDF preview…'
+      : coverBusy
+      ? 'Adding media…'
       : submitting
       ? 'Saving…'
       : draft.mode === 'draft'
@@ -614,6 +619,7 @@ const PostForm = ({
             video={draft.coverVideo}
             onVideoChange={setField('coverVideo')}
             disabled={submitting}
+            onBusyChange={setCoverBusy}
          />
          <textarea
             id="post_form_title"
@@ -706,7 +712,7 @@ const PostForm = ({
                <button
                   type="submit"
                   className="btn btn-primary post_editor_primary"
-                  disabled={submitting || preparingMedia}
+                  disabled={submitting || preparingMedia || coverBusy}
                >
                   {primaryLabel}
                </button>

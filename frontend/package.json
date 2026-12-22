@@ -18,6 +18,7 @@
     "framer-motion": "^14.14.0",
     "graphql": "^16.9.0",
     "gsap": "^3.11.4",
+    "mediabunny": "^1.66.8",
     "next": "^16.5.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",
