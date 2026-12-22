@@ -7,6 +7,7 @@ import { AiOutlineDelete } from 'react-icons/ai';
 import { ADMIN_COMMENTS } from '@/lib/graphql/queries';
 import { DELETE_COMMENT } from '@/lib/graphql/mutations';
 import { useDialog } from '@/components/ui/DialogProvider';
+import CommentReplyForm from '@/components/blog/CommentReplyForm';
 
 interface AdminComment {
    id: string;
@@ -15,6 +16,8 @@ interface AdminComment {
    email: string | null;
    body: string;
    isAuthor: boolean;
+   parentId: string | null; // set on replies
+   parentName: string | null;
    createdAt: string;
    postTitle: string;
    postSlug: string;
@@ -40,10 +43,11 @@ const formatDateTime = (iso: string): string =>
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : 'Unknown error');
 
 // Recent comments across every post, newest first. Comments go live without
-// approval, so this view is for clean-up: read, jump to the post, delete.
+// approval, so this view is for follow-up: read, reply, jump to the post, delete.
 const CommentsPanel = () => {
    const { confirm, notify } = useDialog();
    const [query, setQuery] = useState('');
+   const [replyingTo, setReplyingTo] = useState<string | null>(null);
    const { data, loading, error } = useQuery<AdminCommentsResult>(ADMIN_COMMENTS, {
       variables: { limit: COMMENT_LIMIT },
       fetchPolicy: 'cache-and-network',
@@ -51,6 +55,8 @@ const CommentsPanel = () => {
    const [deleteComment] = useMutation(DELETE_COMMENT, { refetchQueries: ['AdminComments'] });
 
    const all = useMemo(() => data?.adminComments ?? [], [data]);
+   // Replies are newer than what they answer, so a listed comment's replies are listed too.
+   const answered = useMemo(() => new Set(all.map((c) => c.parentId)), [all]);
    const q = query.trim().toLowerCase();
    const visible = q
       ? all.filter(
@@ -65,7 +71,9 @@ const CommentsPanel = () => {
    const handleDelete = async (c: AdminComment) => {
       const ok = await confirm({
          title: `Delete ${c.name}'s comment?`,
-         message: 'It will disappear from the post. This cannot be undone.',
+         message: answered.has(c.id)
+            ? 'It will disappear from the post, together with the replies to it. This cannot be undone.'
+            : 'It will disappear from the post. This cannot be undone.',
       });
       if (!ok) return;
       try {
@@ -129,6 +137,7 @@ const CommentsPanel = () => {
                            {c.isAuthor && <span className="post_comment_badge">Author</span>}
                         </div>
                         <div className="text-light admin_testimonial_sub">
+                           {c.parentName && `replied to ${c.parentName} `}
                            on{' '}
                            <Link href={`/blog/${c.postSlug}`} target="_blank" rel="noopener noreferrer">
                               {c.postTitle}
@@ -157,6 +166,19 @@ const CommentsPanel = () => {
                   </div>
                   {/* Plain text: React escapes it, pre-line keeps line breaks. */}
                   <p className="admin_testimonial_review">{c.body}</p>
+                  {!c.isAuthor &&
+                     (replyingTo === c.id ? (
+                        <CommentReplyForm
+                           postId={c.postId}
+                           parentId={c.id}
+                           parentName={c.name}
+                           onClose={() => setReplyingTo(null)}
+                        />
+                     ) : (
+                        <button type="button" className="post_reply_toggle" onClick={() => setReplyingTo(c.id)}>
+                           {answered.has(c.id) ? 'Replied · Reply again' : 'Reply'}
+                        </button>
+                     ))}
                </li>
             ))}
          </ul>

@@ -195,6 +195,49 @@
    overflow-wrap: anywhere;
 }
 
+/* Replies sit indented inside the comment they answer. */
+.post_comment_replies {
+   display: flex;
+   flex-direction: column;
+   gap: var(--space-4);
+   margin-top: var(--space-4);
+   padding-left: var(--space-4);
+   border-left: 2px solid var(--color-accent);
+}
+
+.post_reply_toggle {
+   margin-top: var(--space-2);
+   background: none;
+   border: none;
+   color: var(--color-accent);
+   font: inherit;
+   font-size: var(--text-sm);
+   cursor: pointer;
+}
+
+.post_reply_toggle:hover,
+.post_reply_toggle:focus-visible {
+   text-decoration: underline;
+}
+
+.post_reply_form {
+   display: flex;
+   flex-direction: column;
+   gap: var(--space-2);
+   margin-top: var(--space-3);
+}
+
+.post_reply_actions {
+   display: flex;
+   align-items: center;
+   justify-content: flex-end;
+   gap: var(--space-4);
+}
+
+.post_reply_actions .post_reply_toggle {
+   margin-top: 0;
+}
+
 .post_comment_form {
    display: flex;
    flex-direction: column;

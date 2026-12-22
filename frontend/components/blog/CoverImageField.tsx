@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
    AiOutlineCloudUpload,
    AiOutlineDelete,
@@ -10,6 +10,7 @@ import {
    AiOutlineVideoCamera,
 } from 'react-icons/ai';
 import { uploadImage, validateImageFile, validateVideoFile } from '@/lib/uploadImage';
+import { useVideoCompression } from '@/lib/useVideoCompression';
 
 interface CoverImageFieldProps {
    value: string; // current cover URL, '' when there is none
@@ -20,6 +21,8 @@ interface CoverImageFieldProps {
    video?: string;
    onVideoChange?: (url: string) => void;
    disabled?: boolean;
+   // Told when an upload starts and ends, so the form can block saving meanwhile.
+   onBusyChange?: (busy: boolean) => void;
 }
 
 const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime';
@@ -47,6 +50,7 @@ const CoverImageField = ({
    video = '',
    onVideoChange,
    disabled = false,
+   onBusyChange,
 }: CoverImageFieldProps) => {
    const fileInputRef = useRef<HTMLInputElement>(null);
    const thumbInputRef = useRef<HTMLInputElement>(null);
@@ -56,7 +60,13 @@ const CoverImageField = ({
    const [dragOver, setDragOver] = useState(false);
    const [linkOpen, setLinkOpen] = useState(false);
    const [linkDraft, setLinkDraft] = useState('');
+   const { percent, fitVideo, cancel: cancelCompression } = useVideoCompression();
    const busy = disabled || uploading;
+   const uploadLabel = percent === null ? 'Uploading…' : `Compressing video… ${percent}%`;
+
+   useEffect(() => {
+      onBusyChange?.(uploading);
+   }, [uploading, onBusyChange]);
 
    // target 'cover': a video becomes the cover video, an image the cover image.
    // target 'thumbnail': images only (the picture shown over the video).
@@ -71,7 +81,9 @@ const CoverImageField = ({
       setError(null);
       setUploading(true);
       try {
-         const url = await uploadImage(file);
+         const ready = isVideoFile ? await fitVideo(file) : file;
+         if (!ready) return; // cancelled while compressing
+         const url = await uploadImage(ready);
          if (isVideoFile) onVideoChange?.(url);
          else onChange(url);
          setLinkOpen(false);
@@ -153,7 +165,7 @@ const CoverImageField = ({
                   playsInline
                   preload="metadata"
                />
-               {uploading && <span className="cover_field_overlay" role="status">Uploading…</span>}
+               {uploading && <span className="cover_field_overlay">{uploadLabel}</span>}
                <div className="cover_field_actions">
                   <button type="button" className="cover_field_btn" onClick={openThumbPicker} disabled={busy}>
                      <AiOutlinePicture aria-hidden /> {value ? 'Change thumbnail' : 'Add thumbnail'}
@@ -192,7 +204,7 @@ const CoverImageField = ({
          ) : value ? (
             <div className={`cover_field_preview ${dragOver ? 'is-drag' : ''}`} {...dropProps}>
                <img src={value} alt="Cover preview" />
-               {uploading && <span className="cover_field_overlay" role="status">Uploading…</span>}
+               {uploading && <span className="cover_field_overlay">{uploadLabel}</span>}
                <div className="cover_field_actions">
                   <button type="button" className="cover_field_btn" onClick={openPicker} disabled={busy}>
                      <AiOutlineSwap aria-hidden /> Replace
@@ -220,17 +232,17 @@ const CoverImageField = ({
             <div className={`cover_field_drop ${dragOver ? 'is-drag' : ''}`} {...dropProps}>
                <AiOutlineCloudUpload className="cover_field_icon" aria-hidden />
                <p className="cover_field_title">
-                  {uploading ? 'Uploading…' : allowVideo ? 'Add media' : 'Add a cover image'}
+                  {uploading ? uploadLabel : allowVideo ? 'Add media' : 'Add a cover image'}
                </p>
                <p className="cover_field_hint">
                   {allowVideo ? 'Drag an image or video here, or' : 'Drag an image here, or'}
                </p>
                <button type="button" className="btn cover_field_upload" onClick={openPicker} disabled={busy}>
-                  {uploading ? 'Uploading…' : 'Upload from your computer'}
+                  {uploading ? 'Please wait…' : 'Upload from your computer'}
                </button>
                <p className="cover_field_hint">
                   {allowVideo
-                     ? 'An image up to 5MB, or a video (MP4, WebM, MOV) up to 50MB'
+                     ? 'An image up to 5MB, or a video (MP4, WebM, MOV). Videos over 50MB are compressed to fit.'
                      : 'Any image up to 5MB'}
                </p>
                {!linkOpen && (
@@ -275,6 +287,18 @@ const CoverImageField = ({
                      setError(null);
                   }}
                >
+                  Cancel
+               </button>
+            </div>
+         )}
+
+         {percent !== null && (
+            <div className="cover_field_compress">
+               <progress className="compress_progress" value={percent} max={100} aria-label="Compressing video" />
+               <p className="cover_field_hint">
+                  Over 50MB, so it is being made smaller. Keep this tab open.
+               </p>
+               <button type="button" className="cover_field_link_toggle" onClick={cancelCompression}>
                   Cancel
                </button>
             </div>

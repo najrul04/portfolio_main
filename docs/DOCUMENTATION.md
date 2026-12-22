@@ -345,6 +345,24 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-23**: **Author replies to blog comments.** Logged in as admin, every comment has a Reply
+  button on the post page and in the admin Comments tab (`components/blog/CommentReplyForm.tsx`).
+  Replies are public, indented under the comment, with the Author badge. New nullable
+  `Comment.parentId` (self relation, ON DELETE CASCADE), migration `20261223120000_comment_replies`:
+  run `prisma migrate deploy` before deploying the backend, and the backend before the frontend.
+  `addComment` takes an admin-only `parentId`; one nesting level (a reply to a reply joins the same
+  thread). An admin comment without a name shows as "Najrul Islam" instead of "Guest". No emails are
+  sent to commenters.
+- **2026-12-22**: **Videos over 50MB are compressed in the browser.** Picking a bigger MP4, WebM or
+  MOV (cover video or the editor's video dialog) re-encodes it to an H.264 MP4 just under the cap
+  before uploading, with a percentage and a Cancel button. Nothing is trimmed. `lib/compressVideo.ts`
+  uses Mediabunny (new dependency, lazy loaded) on top of WebCodecs: bitrate comes from the video's
+  length; 60fps drops to 30 and then the resolution steps down only when the bitrate is too low for
+  the picture; small AAC audio is copied as is; location and device tags are dropped. An overshoot is
+  retried with a lower bitrate. Shared through `lib/useVideoCompression.ts`. Videos under 50MB upload
+  untouched and the backend cap is unchanged. Saving is blocked while cover media is uploading.
+  Needs WebCodecs (current Chrome or Edge recommended); very long videos (about 35+ minutes) and
+  formats the browser can't decode show an error.
 - **2026-12-12**: **Post groups (topic series).** New `PostGroup` table (key, name, sortOrder;
   "Group" is an SQL keyword) and `Post.groupId` (ON DELETE SET NULL), migration
   `20261212140000_post_groups`. One group per post; tags stay for keywords. Editor picker

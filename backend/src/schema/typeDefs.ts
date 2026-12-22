@@ -108,6 +108,8 @@ export const typeDefs = `#graphql
     body: String!
     # Posted by the blog author (valid admin token).
     isAuthor: Boolean!
+    # Set on replies: the top-level comment being answered.
+    parentId: ID
     createdAt: String!
   }
 
@@ -119,6 +121,9 @@ export const typeDefs = `#graphql
     email: String
     body: String!
     isAuthor: Boolean!
+    parentId: ID
+    # Who a reply answers. Null for top-level comments.
+    parentName: String
     createdAt: String!
     postTitle: String!
     postSlug: String!
@@ -155,6 +160,8 @@ export const typeDefs = `#graphql
     email: String
     # Honeypot. Hidden in the form; any value means a bot (silently dropped).
     website: String
+    # Admin only: the comment this one replies to.
+    parentId: ID
   }
 
   type AuthPayload {
