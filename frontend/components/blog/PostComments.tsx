@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 import { COMMENTS } from '@/lib/graphql/queries';
 import { ADD_COMMENT, DELETE_COMMENT } from '@/lib/graphql/mutations';
 import { useDialog } from '@/components/ui/DialogProvider';
+import CommentReplyForm from './CommentReplyForm';
 
 interface PostComment {
    id: string;
@@ -14,6 +15,7 @@ interface PostComment {
    name: string;
    body: string;
    isAuthor: boolean;
+   parentId: string | null; // set on replies
    createdAt: string;
 }
 
@@ -99,6 +101,8 @@ const PostComments = ({ postId }: PostCommentsProps) => {
    const [website, setWebsite] = useState('');
    const [formError, setFormError] = useState<string | null>(null);
    const [posted, setPosted] = useState(false);
+   // Id of the comment whose reply box is open (author only).
+   const [replyingTo, setReplyingTo] = useState<string | null>(null);
 
    // Read after mount, not in useState: localStorage doesn't exist on the
    // server, and reading it during render would mismatch the server HTML.
@@ -128,6 +132,11 @@ const PostComments = ({ postId }: PostCommentsProps) => {
    const [deleteComment] = useMutation<{ deleteComment: boolean }>(DELETE_COMMENT);
 
    const comments = data?.comments ?? [];
+   const threads = comments.filter((c) => !c.parentId);
+   const repliesTo = new Map<string, PostComment[]>();
+   for (const c of comments) {
+      if (c.parentId) repliesTo.set(c.parentId, [...(repliesTo.get(c.parentId) ?? []), c]);
+   }
 
    const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -166,7 +175,9 @@ const PostComments = ({ postId }: PostCommentsProps) => {
    const handleDelete = async (comment: PostComment) => {
       const ok = await confirm({
          title: `Delete ${comment.name}'s comment?`,
-         message: 'It will disappear from the post. This cannot be undone.',
+         message: repliesTo.has(comment.id)
+            ? 'It will disappear from the post, together with the replies to it. This cannot be undone.'
+            : 'It will disappear from the post. This cannot be undone.',
       });
       if (!ok) return;
       try {
@@ -176,7 +187,7 @@ const PostComments = ({ postId }: PostCommentsProps) => {
                if (!res?.deleteComment) return;
                cache.updateQuery<CommentsResult>(
                   { query: COMMENTS, variables: { postId } },
-                  (prev) => prev && { comments: prev.comments.filter((c) => c.id !== comment.id) },
+                  (prev) => prev && { comments: prev.comments.filter((c) => c.id !== comment.id && c.parentId !== comment.id) },
                );
             },
          });
@@ -185,6 +196,35 @@ const PostComments = ({ postId }: PostCommentsProps) => {
          void notify({ title: "Couldn't delete", message: err instanceof Error ? err.message : 'Unknown error' });
       }
    };
+
+   // The comment itself, shared by top-level comments and replies.
+   const renderComment = (c: PostComment) => (
+      <>
+         <div className="post_comment_head">
+            <span className="post_comment_avatar" aria-hidden>
+               {c.name.charAt(0).toUpperCase()}
+            </span>
+            <span className="post_comment_name">{c.name}</span>
+            {c.isAuthor && <span className="post_comment_badge">Author</span>}
+            <time className="post_comment_date" dateTime={c.createdAt}>
+               {formatDate(c.createdAt)}
+            </time>
+            {isAuthenticated && (
+               <button
+                  type="button"
+                  className="blog_icon_btn blog_icon_btn--danger post_comment_delete"
+                  onClick={() => handleDelete(c)}
+                  title="Delete comment"
+                  aria-label="Delete comment"
+               >
+                  <AiOutlineDelete />
+               </button>
+            )}
+         </div>
+         {/* Plain text only: React escapes it, CSS keeps the line breaks. */}
+         <p className="post_comment_body">{c.body}</p>
+      </>
+   );
 
    return (
       <section className="post_comments" aria-labelledby="post-comments-title">
@@ -202,31 +242,29 @@ const PostComments = ({ postId }: PostCommentsProps) => {
 
          {comments.length > 0 && (
             <ul className="post_comments_list">
-               {comments.map((c) => (
+               {threads.map((c) => (
                   <li key={c.id} className="post_comment">
-                     <div className="post_comment_head">
-                        <span className="post_comment_avatar" aria-hidden>
-                           {c.name.charAt(0).toUpperCase()}
-                        </span>
-                        <span className="post_comment_name">{c.name}</span>
-                        {c.isAuthor && <span className="post_comment_badge">Author</span>}
-                        <time className="post_comment_date" dateTime={c.createdAt}>
-                           {formatDate(c.createdAt)}
-                        </time>
-                        {isAuthenticated && (
-                           <button
-                              type="button"
-                              className="blog_icon_btn blog_icon_btn--danger post_comment_delete"
-                              onClick={() => handleDelete(c)}
-                              title="Delete comment"
-                              aria-label="Delete comment"
-                           >
-                              <AiOutlineDelete />
+                     {renderComment(c)}
+                     {(repliesTo.get(c.id) ?? []).length > 0 && (
+                        <ul className="post_comment_replies" aria-label={`Replies to ${c.name}`}>
+                           {(repliesTo.get(c.id) ?? []).map((r) => (
+                              <li key={r.id}>{renderComment(r)}</li>
+                           ))}
+                        </ul>
+                     )}
+                     {isAuthenticated &&
+                        (replyingTo === c.id ? (
+                           <CommentReplyForm
+                              postId={postId}
+                              parentId={c.id}
+                              parentName={c.name}
+                              onClose={() => setReplyingTo(null)}
+                           />
+                        ) : (
+                           <button type="button" className="post_reply_toggle" onClick={() => setReplyingTo(c.id)}>
+                              Reply
                            </button>
-                        )}
-                     </div>
-                     {/* Plain text only: React escapes it, CSS keeps the line breaks. */}
-                     <p className="post_comment_body">{c.body}</p>
+                        ))}
                   </li>
                ))}
             </ul>

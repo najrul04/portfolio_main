@@ -230,6 +230,7 @@ export const COMMENTS = gql`
          name
          body
          isAuthor
+         parentId
          createdAt
       }
    }
@@ -246,6 +247,8 @@ export const ADMIN_COMMENTS = gql`
          email
          body
          isAuthor
+         parentId
+         parentName
          createdAt
          postTitle
          postSlug

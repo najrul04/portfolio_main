@@ -121,6 +121,7 @@ export const ADD_COMMENT = gql`
          name
          body
          isAuthor
+         parentId
          createdAt
       }
    }

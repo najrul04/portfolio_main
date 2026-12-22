@@ -29,6 +29,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LIMITS = { name: 80, email: 200, body: 2000 } as const;
 // Display name for comments left without one.
 const GUEST_NAME = 'Guest';
+// Same fallback for the blog author, who should never show up as "Guest".
+const AUTHOR_NAME = 'Najrul Islam';
 const MIN_BODY_CHARS = 2;
 // WHY 2: real comments rarely need more links; link spam almost always does.
 const MAX_LINKS = 2;
@@ -62,6 +64,7 @@ interface CommentInput {
    body: string;
    email?: string | null;
    website?: string | null; // honeypot: hidden in the form, humans leave it empty
+   parentId?: string | null; // admin only: the comment being answered
 }
 
 // Shape of a Post row as returned by post.resolver.ts, with the optional
@@ -114,6 +117,7 @@ const publicCommentSelect = {
    name: true,
    body: true,
    isAuthor: true,
+   parentId: true,
    createdAt: true,
 } as const;
 
@@ -274,10 +278,14 @@ export const socialResolvers = {
          const rows = await ctx.prisma.comment.findMany({
             orderBy: { createdAt: 'desc' },
             take,
-            include: { post: { select: { title: true, slug: true, published: true } } },
+            include: {
+               post: { select: { title: true, slug: true, published: true } },
+               parent: { select: { name: true } },
+            },
          });
-         return rows.map(({ post, ...c }) => ({
+         return rows.map(({ post, parent, ...c }) => ({
             ...serializeComment(c),
+            parentName: parent?.name ?? null,
             postTitle: post.title,
             postSlug: post.slug,
             postPublished: post.published,
@@ -387,7 +395,7 @@ export const socialResolvers = {
          const isAdmin = Boolean(ctx.user);
          // WHY a fallback instead of "required": visitors skip the name field,
          // and a required name only made them leave without commenting.
-         const name = cleanLine(input.name) || GUEST_NAME;
+         const name = cleanLine(input.name) || (isAdmin ? AUTHOR_NAME : GUEST_NAME);
          const body = cleanBody(input.body);
 
          // Honeypot filled: pretend success with an unsaved comment.
@@ -399,9 +407,14 @@ export const socialResolvers = {
                name,
                body,
                isAuthor: false,
+               parentId: null,
                createdAt: new Date().toISOString(),
             };
          }
+
+         // Replies are the author's. This also catches an expired admin session,
+         // which would otherwise post the reply publicly as a visitor.
+         if (input.parentId) requireAuth(ctx);
 
          if (!isAdmin && !commentAttemptLimiter.hit(ctx.ip)) {
             throw tooMany('Too many attempts. Please try again later.');
@@ -426,6 +439,18 @@ export const socialResolvers = {
          const post = await findVisiblePost(ctx, input.postId);
          if (!post) throw notFound('Post not found');
 
+         let parentId: string | null = null;
+         if (input.parentId) {
+            const parent = await ctx.prisma.comment.findFirst({
+               where: { id: input.parentId, postId: post.id },
+               select: { id: true, parentId: true },
+            });
+            if (!parent) throw notFound('That comment no longer exists');
+            // Replying to a reply joins the same thread: one level of nesting
+            // stays readable on phones.
+            parentId = parent.parentId ?? parent.id;
+         }
+
          // Counted only now, so failed validation never uses a real visitor's quota.
          if (!isAdmin && !commentSubmitLimiter.hit(ctx.ip)) {
             throw tooMany('Too many comments. Please try again later.');
@@ -439,6 +464,7 @@ export const socialResolvers = {
                body,
                // Valid admin JWT on the request = the blog author.
                isAuthor: isAdmin,
+               parentId,
             },
             select: publicCommentSelect,
          });
