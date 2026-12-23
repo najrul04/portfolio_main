@@ -9,8 +9,9 @@ import {
    AiOutlinePicture,
    AiOutlineVideoCamera,
 } from 'react-icons/ai';
-import { uploadImage, validateImageFile, validateVideoFile } from '@/lib/uploadImage';
-import { useVideoCompression } from '@/lib/useVideoCompression';
+import { validateImageFile, validateVideoFile } from '@/lib/uploadImage';
+import { mediaProgressLabel, useMediaUpload } from '@/lib/useMediaUpload';
+import MediaProgressBar from './MediaProgressBar';
 
 interface CoverImageFieldProps {
    value: string; // current cover URL, '' when there is none
@@ -60,9 +61,9 @@ const CoverImageField = ({
    const [dragOver, setDragOver] = useState(false);
    const [linkOpen, setLinkOpen] = useState(false);
    const [linkDraft, setLinkDraft] = useState('');
-   const { percent, fitVideo, cancel: cancelCompression } = useVideoCompression();
+   const { progress, uploadMedia, cancel: cancelUpload } = useMediaUpload();
    const busy = disabled || uploading;
-   const uploadLabel = percent === null ? 'Uploading…' : `Compressing video… ${percent}%`;
+   const uploadLabel = progress ? mediaProgressLabel(progress) : 'Uploading…';
 
    useEffect(() => {
       onBusyChange?.(uploading);
@@ -81,9 +82,8 @@ const CoverImageField = ({
       setError(null);
       setUploading(true);
       try {
-         const ready = isVideoFile ? await fitVideo(file) : file;
-         if (!ready) return; // cancelled while compressing
-         const url = await uploadImage(ready);
+         const url = await uploadMedia(file);
+         if (!url) return; // cancelled
          if (isVideoFile) onVideoChange?.(url);
          else onChange(url);
          setLinkOpen(false);
@@ -292,13 +292,10 @@ const CoverImageField = ({
             </div>
          )}
 
-         {percent !== null && (
+         {progress && (
             <div className="cover_field_compress">
-               <progress className="compress_progress" value={percent} max={100} aria-label="Compressing video" />
-               <p className="cover_field_hint">
-                  Over 50MB, so it is being made smaller. Keep this tab open.
-               </p>
-               <button type="button" className="cover_field_link_toggle" onClick={cancelCompression}>
+               <MediaProgressBar progress={progress} />
+               <button type="button" className="cover_field_link_toggle" onClick={cancelUpload}>
                   Cancel
                </button>
             </div>
