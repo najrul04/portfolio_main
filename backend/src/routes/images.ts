@@ -1,10 +1,27 @@
-import { Router, type Request, type Response, type NextFunction } from 'express';
+import express, { Router, type Request, type Response, type NextFunction } from 'express';
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
+import {
+   UPLOAD_CHUNK_BYTES,
+   chunksMatchSize,
+   deleteAbandonedChunks,
+   getStoredFile,
+   streamStoredFile,
+} from '../lib/imageStorage';
 import { requireRestAuth } from '../middleware/auth.middleware';
 import { isTestimonialPhoto, verifyPhotoSignature } from '../lib/testimonialPhotos';
 
 const router = Router();
+
+type AsyncHandler = (req: Request, res: Response) => Promise<unknown>;
+
+// WHY: Express 4 ignores rejected promises, and Node exits on an unhandled one.
+// Without this a single failed database call takes the whole backend down.
+const handleAsync =
+   (handler: AsyncHandler) =>
+   (req: Request, res: Response, next: NextFunction): void => {
+      handler(req, res).catch(next);
+   };
 
 // Parses a single "bytes=start-end" Range header into an inclusive [start, end].
 // Returns null when there is no (usable) header, so the full file is sent, and
@@ -47,26 +64,46 @@ const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const VIDEO_TYPES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 const isVideo = (mimetype: string) => VIDEO_TYPES.has(mimetype);
 
+const maxBytesFor = (mimetype: string): number => {
+   if (isVideo(mimetype)) return MAX_VIDEO_BYTES;
+   return isPdf(mimetype) ? MAX_PDF_BYTES : MAX_UPLOAD_BYTES;
+};
+const isAllowedType = (mimetype: string): boolean =>
+   mimetype.startsWith('image/') || isPdf(mimetype) || isVideo(mimetype);
+const TYPE_ERROR = 'Only image, PDF or video (MP4, WebM, MOV) files are allowed';
+
+// Build absolute URL the client can drop straight into markdown.
+// Why absolute (not relative): the markdown rendered on /blog/[slug] needs to
+// work even if the frontend is ever hosted on a different origin from the API.
+// WHY PUBLIC_API_URL first: the local backend writes to the same database as
+// the live site, so an upload made on localhost must still be saved with the
+// public address, or it breaks on najrul.com. Falls back to the request host.
+const publicUrl = (req: Request, id: string): string => {
+   const baseUrl =
+      process.env.PUBLIC_API_URL?.replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
+   return `${baseUrl}/images/${id}`;
+};
+
 // memoryStorage = file kept as a Buffer in RAM instead of written to disk first.
-// At 5MB max this is fine; for huge files you'd switch to diskStorage + stream
-// from disk to Postgres to keep memory flat.
+// WHY capped at the PDF size: Prisma needs several times the file size to save
+// it, and a 50MB video ran the 512MB Render instance out of memory. Anything
+// over UPLOAD_CHUNK_BYTES should use the chunked routes below.
 const upload = multer({
    storage: multer.memoryStorage(),
-   // Multer only knows one limit, so it gets the largest (video) cap and the
-   // image and PDF caps are enforced in the route handler.
-   limits: { fileSize: MAX_VIDEO_BYTES },
+   // Multer only knows one limit; the image cap is enforced in the route handler.
+   limits: { fileSize: MAX_PDF_BYTES },
    fileFilter: (_req, file, cb) => {
-      if (!file.mimetype.startsWith('image/') && !isPdf(file.mimetype) && !isVideo(file.mimetype)) {
+      if (!isAllowedType(file.mimetype)) {
          // Multer's typings want `cb(null, false)` for "reject", or `cb(error)` for crash.
          // We pass an Error so the route's error handler can return a clean 400.
-         cb(new Error('Only image, PDF or video (MP4, WebM, MOV) files are allowed'));
+         cb(new Error(TYPE_ERROR));
          return;
       }
       cb(null, true);
    },
 });
 
-// POST /images — admin-only upload. Multipart field name: "image".
+// POST /images: admin-only upload for small files. Multipart field name: "image".
 router.post(
    '/images',
    requireRestAuth,
@@ -75,6 +112,9 @@ router.post(
    (req: Request, res: Response, next: NextFunction) => {
       upload.single('image')(req, res, (err: unknown) => {
          if (err instanceof multer.MulterError) {
+            if (err.code === 'LIMIT_FILE_SIZE') {
+               return res.status(400).json({ error: 'File too large. Reload the page and try again.' });
+            }
             return res.status(400).json({ error: err.message });
          }
          if (err instanceof Error) {
@@ -83,17 +123,12 @@ router.post(
          next();
       });
    },
-   async (req: Request, res: Response) => {
+   handleAsync(async (req, res) => {
       const file = req.file;
       if (!file) {
          return res.status(400).json({ error: 'No file uploaded (expected field name "image")' });
       }
-      const cap = isVideo(file.mimetype)
-         ? MAX_VIDEO_BYTES
-         : isPdf(file.mimetype)
-           ? MAX_PDF_BYTES
-           : MAX_UPLOAD_BYTES;
-      if (file.size > cap) {
+      if (file.size > maxBytesFor(file.mimetype)) {
          return res.status(400).json({ error: 'File too large' });
       }
 
@@ -107,27 +142,102 @@ router.post(
          select: { id: true, filename: true, mimeType: true, size: true, createdAt: true },
       });
 
-      // Build absolute URL the client can drop straight into markdown.
-      // Why absolute (not relative): the markdown rendered on /blog/[slug] needs to
-      // work even if the frontend is ever hosted on a different origin from the API.
-      // WHY PUBLIC_API_URL first: the local backend writes to the same database as
-      // the live site, so an upload made on localhost must still be saved with the
-      // public address, or it breaks on najrul.com. Falls back to the request host.
-      const baseUrl =
-         process.env.PUBLIC_API_URL?.replace(/\/+$/, '') || `${req.protocol}://${req.get('host')}`;
-      res.status(201).json({
-         ...image,
-         url: `${baseUrl}/images/${image.id}`,
-      });
-   }
+      res.status(201).json({ ...image, url: publicUrl(req, image.id) });
+   })
 );
 
-// GET /images/:id — public. Streams the bytes with proper Content-Type so
+// Chunked upload, used for anything over UPLOAD_CHUNK_BYTES:
+//   PUT    /images/uploads/:id/:index    one raw piece, safe to resend
+//   POST   /images/uploads/:id/complete  checks the pieces, makes the file public
+//   DELETE /images/uploads/:id           cancelled: drop the pieces
+// The browser picks the id (a UUID), which also becomes the file's public id.
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const MAX_CHUNKS = Math.ceil(MAX_VIDEO_BYTES / UPLOAD_CHUNK_BYTES);
+const imageExists = async (id: string): Promise<boolean> =>
+   (await prisma.image.count({ where: { id } })) > 0;
+
+router.put(
+   '/images/uploads/:id/:index',
+   requireRestAuth,
+   express.raw({ type: 'application/octet-stream', limit: UPLOAD_CHUNK_BYTES }),
+   handleAsync(async (req, res) => {
+      const { id } = req.params;
+      const index = Number(req.params.index);
+      const data: unknown = req.body;
+      if (!UUID_RE.test(id) || !Number.isInteger(index) || index < 0 || index >= MAX_CHUNKS) {
+         return res.status(400).json({ error: 'Invalid upload' });
+      }
+      if (!Buffer.isBuffer(data) || data.length === 0) {
+         return res.status(400).json({ error: 'Empty upload' });
+      }
+      // A finished file is cached forever by browsers, so it must never change.
+      if (await imageExists(id)) {
+         return res.status(409).json({ error: 'This upload is already finished' });
+      }
+      await prisma.imageChunk.upsert({
+         where: { imageId_index: { imageId: id, index } },
+         create: { imageId: id, index, data, size: data.length },
+         update: { data, size: data.length },
+         select: { index: true },
+      });
+      res.status(204).end();
+   })
+);
+
+router.post(
+   '/images/uploads/:id/complete',
+   requireRestAuth,
+   express.json({ limit: '10kb' }),
+   handleAsync(async (req, res) => {
+      const { id } = req.params;
+      const { filename, mimeType, size } = (req.body ?? {}) as Record<string, unknown>;
+      if (!UUID_RE.test(id) || typeof filename !== 'string' || !filename || !Number.isInteger(size)) {
+         return res.status(400).json({ error: 'Invalid upload' });
+      }
+      if (typeof mimeType !== 'string' || !isAllowedType(mimeType)) {
+         return res.status(400).json({ error: TYPE_ERROR });
+      }
+      const bytes = size as number;
+      if (bytes <= 0 || bytes > maxBytesFor(mimeType)) {
+         return res.status(400).json({ error: 'File too large' });
+      }
+      const select = { id: true, filename: true, mimeType: true, size: true, createdAt: true };
+
+      // Resent after a lost response: the file is already there.
+      const existing = await prisma.image.findUnique({ where: { id }, select });
+      if (existing) {
+         return res.json({ ...existing, url: publicUrl(req, id) });
+      }
+      if (!(await chunksMatchSize(id, bytes))) {
+         return res.status(400).json({ error: 'The upload is incomplete. Try again.' });
+      }
+
+      const image = await prisma.image.create({
+         data: { id, filename, mimeType, size: bytes, data: Buffer.alloc(0) },
+         select,
+      });
+      res.status(201).json({ ...image, url: publicUrl(req, id) });
+
+      deleteAbandonedChunks().catch((err) => console.error('Chunk cleanup failed:', err));
+   })
+);
+
+router.delete(
+   '/images/uploads/:id',
+   requireRestAuth,
+   handleAsync(async (req, res) => {
+      const { id } = req.params;
+      if (!(await imageExists(id))) {
+         await prisma.imageChunk.deleteMany({ where: { imageId: id } });
+      }
+      res.status(204).end();
+   })
+);
+
+// GET /images/:id: public. Streams the bytes with proper Content-Type so
 // browsers render it inside <img> tags natively.
-router.get('/images/:id', async (req: Request, res: Response) => {
-   const image = await prisma.image.findUnique({
-      where: { id: req.params.id },
-   });
+router.get('/images/:id', handleAsync(async (req, res) => {
+   const image = await getStoredFile(req.params.id);
    if (!image) {
       return res.status(404).json({ error: 'Image not found' });
    }
@@ -162,6 +272,10 @@ router.get('/images/:id', async (req: Request, res: Response) => {
    res.set('X-Content-Type-Options', 'nosniff');
    if (isPdf(image.mimeType)) res.set('Content-Disposition', 'inline');
 
+   // Contents never change for an id, so the id is the version.
+   res.set('ETag', `"${image.id}"`);
+   if (req.fresh) return res.status(304).end();
+
    // Videos need HTTP Range support. WHY: Safari/iOS refuse to play a <video>
    // whose server ignores Range, and every browser uses ranges to seek.
    if (isVideo(image.mimeType)) {
@@ -175,10 +289,28 @@ router.get('/images/:id', async (req: Request, res: Response) => {
          const [start, end] = range;
          res.set('Content-Range', `bytes ${start}-${end}/${image.size}`);
          res.set('Content-Length', String(end - start + 1));
-         return res.status(206).send(image.data.subarray(start, end + 1));
+         res.status(206);
+         return streamStoredFile(image, start, end, req, res);
       }
    }
-   res.send(image.data);
+   await streamStoredFile(image, 0, image.size - 1, req, res);
+}));
+
+// Anything that failed above: JSON for the upload UI, details only in the log.
+router.use((err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+   // Mid-stream failure: cut the connection so the browser knows it is incomplete.
+   if (res.headersSent) {
+      console.error('File stream failed:', err);
+      return res.destroy();
+   }
+   const status = err.status && err.status < 500 ? err.status : 500;
+   if (status === 500) console.error('File request failed:', err);
+   res.removeHeader('Content-Length');
+   res.removeHeader('ETag');
+   res.set('Cache-Control', 'no-store');
+   res.status(status).json({
+      error: status === 413 ? 'Upload piece too large' : status === 500 ? 'The server could not process that file.' : err.message,
+   });
 });
 
 export default router;
