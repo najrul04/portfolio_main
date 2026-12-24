@@ -348,6 +348,10 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-24**: **FinnyPi replaces NeoTec Digital in the work timeline.** New entry in
+  `lib/constants.ts` (California, United States; UI-focused bullets) with its logo in
+  `public/assets/company/finnypi.webp`, dated December 2023 - PRESENT. The NeoTec
+  CEO's testimonial is unchanged.
 - **2026-12-23**: **Large uploads no longer crash the backend.** A 50MB video sent in one request
   peaked at about 1GB of memory (Prisma copies the bytes several times) and killed the 512MB Render
   instance. Files over 2MB now upload in 2MB pieces with retries, a progress percentage and Cancel
