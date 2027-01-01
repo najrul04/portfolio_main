@@ -178,16 +178,17 @@ const experiences: Experience[] = [
    },
    {
       title: "Full Stack Developer",
-      company_name: "NeoTec Digital",
-      company_location: "Florence, Al United States",
+      company_name: "FinnyPi",
+      company_location: "California, United States",
       flag: "/assets/flags/us.png",
-      icon: "/assets/company/neotec.webp",
+      icon: "/assets/company/finnypi.webp",
       iconBg: "#E6DEDD",
       date: "December 2023 - PRESENT",
       points: [
-         "Collaborated directly with the CEO to plan and design user interfaces aligned with the company's strategic objectives.",
-         "Translated vision and requirements into intuitive, polished UI concepts and carried them from wireframing through prototyping to implementation.",
-         "Conducted user research and feedback sessions to inform design decisions and drive continuous improvement.",
+         "Planned and designed user interfaces for a range of different projects, working with the team from first idea to finished screens.",
+         "Focused mainly on UI work: page layouts, reusable components and responsive designs for desktop and mobile.",
+         "Turned rough requirements into clear, polished interfaces, keeping spacing, typography and colours consistent across each project.",
+         "Adapted to the needs of each project, from planning the structure to refining the final details.",
       ],
    },
    {

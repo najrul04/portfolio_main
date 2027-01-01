@@ -49,7 +49,7 @@ export const validatePdfFile = (file: File): string | null => {
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
-// No size check: bigger videos are compressed to fit (lib/useVideoCompression.ts).
+// No size check: bigger videos are compressed to fit (lib/useMediaUpload.ts).
 export const validateVideoFile = (file: File): string | null => {
    if (!VIDEO_TYPES.includes(file.type)) {
       return 'That file is not a supported video. Pick an MP4, WebM or MOV file.';
@@ -57,31 +57,108 @@ export const validateVideoFile = (file: File): string | null => {
    return null;
 };
 
-// Uploads to backend `POST /images` and returns the public URL of the stored image.
-// Throws on auth failure, size limit, network, or non-image mimetype.
-export const uploadImage = async (file: File): Promise<string> => {
+// Files above this go up in pieces of this size. Must match UPLOAD_CHUNK_BYTES
+// in backend/src/lib/imageStorage.ts.
+export const UPLOAD_CHUNK_BYTES = 2 * 1024 * 1024;
+
+// Waits before each retry of a failed request. Long enough in total for the
+// backend to restart, so a hiccup doesn't lose the whole upload.
+const RETRY_DELAYS_MS = [1000, 3000, 8000, 20000];
+
+export interface UploadOptions {
+   onProgress?: (fraction: number) => void; // 0 to 1, only for files sent in pieces
+   signal?: AbortSignal;
+}
+
+const wait = (ms: number, signal?: AbortSignal): Promise<void> =>
+   new Promise((resolve, reject) => {
+      const onAbort = () => {
+         clearTimeout(timer);
+         reject(signal?.reason);
+      };
+      const timer = setTimeout(() => {
+         signal?.removeEventListener('abort', onAbort);
+         resolve();
+      }, ms);
+      signal?.addEventListener('abort', onAbort, { once: true });
+   });
+
+const readError = async (res: Response): Promise<string> => {
+   if (res.status === 401) return 'Your session has expired. Sign in again, then retry.';
+   const body: { error?: string } | null = await res.json().catch(() => null);
+   return body?.error || `Upload failed (${res.status})`;
+};
+
+// fetch that retries when the server is unreachable or failing (5xx). Other
+// errors (signed out, file refused) would fail again, so they throw at once.
+const fetchWithRetry = async (url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> => {
+   for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, { ...init, signal }).catch(() => null);
+      signal?.throwIfAborted();
+      if (res?.ok) return res;
+      if (res && res.status < 500) throw new Error(await readError(res));
+      if (attempt >= RETRY_DELAYS_MS.length) {
+         throw new Error('The server is not responding, so the file was not uploaded. Try again in a minute.');
+      }
+      await wait(RETRY_DELAYS_MS[attempt], signal);
+   }
+};
+
+// Sends the file piece by piece. WHY: the backend runs on a small instance that
+// ran out of memory and crashed when it received a whole video at once.
+const uploadInChunks = async (file: File, token: string, { onProgress, signal }: UploadOptions): Promise<string> => {
+   const uploadUrl = `${API_BASE}/images/uploads/${crypto.randomUUID()}`;
+   const auth = { Authorization: `Bearer ${token}` };
+   try {
+      for (let start = 0; start < file.size; start += UPLOAD_CHUNK_BYTES) {
+         const end = Math.min(start + UPLOAD_CHUNK_BYTES, file.size);
+         await fetchWithRetry(
+            `${uploadUrl}/${start / UPLOAD_CHUNK_BYTES}`,
+            {
+               method: 'PUT',
+               headers: { ...auth, 'Content-Type': 'application/octet-stream' },
+               body: file.slice(start, end),
+            },
+            signal,
+         );
+         onProgress?.(end / file.size);
+      }
+      const res = await fetchWithRetry(
+         `${uploadUrl}/complete`,
+         {
+            method: 'POST',
+            headers: { ...auth, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ filename: file.name, mimeType: file.type, size: file.size }),
+         },
+         signal,
+      );
+      return (await res.json()).url;
+   } catch (err) {
+      // Free the space now. If this fails too, the backend cleans up a day later.
+      fetch(uploadUrl, { method: 'DELETE', headers: auth }).catch(() => {});
+      throw err;
+   }
+};
+
+// Uploads an image, PDF or video and returns its public URL.
+// Throws a readable error on auth failure, size limit, network, or a refused type.
+export const uploadImage = async (file: File, options: UploadOptions = {}): Promise<string> => {
    const token = localStorage.getItem(AUTH_TOKEN_KEY);
    if (!token) {
-      throw new Error('You must be signed in to upload images.');
+      throw new Error('You must be signed in to upload files.');
    }
+   if (file.size > UPLOAD_CHUNK_BYTES) return uploadInChunks(file, token, options);
 
    const formData = new FormData();
    formData.append('image', file);
 
-   const res = await fetch(`${API_BASE}/images`, {
-      method: 'POST',
-      // NOTE: do NOT set Content-Type manually. The browser sets multipart/form-data
-      // with the correct boundary string when we pass FormData. Setting it by hand
-      // breaks the boundary and the server rejects.
-      headers: { Authorization: `Bearer ${token}` },
-      body: formData,
-   });
-
-   if (!res.ok) {
-      const errBody = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-      throw new Error(errBody.error || `Upload failed (${res.status})`);
-   }
-
-   const data = await res.json();
-   return data.url;
+   // NOTE: do NOT set Content-Type manually. The browser sets multipart/form-data
+   // with the correct boundary string when we pass FormData. Setting it by hand
+   // breaks the boundary and the server rejects.
+   const res = await fetchWithRetry(
+      `${API_BASE}/images`,
+      { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: formData },
+      options.signal,
+   );
+   return (await res.json()).url;
 };

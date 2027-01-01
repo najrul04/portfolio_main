@@ -163,6 +163,19 @@ model Image {
   createdAt DateTime @default(now())
 }
 
+// One piece of a big upload (video, PDF). The matching Image row has empty
+// `data` and is created only once every piece has arrived.
+// WHY no relation to Image: pieces are saved before that row exists.
+model ImageChunk {
+  imageId   String
+  index     Int      // position in the file, from 0
+  data      Bytes    // UPLOAD_CHUNK_BYTES long, except the last piece
+  size      Int
+  createdAt DateTime @default(now())
+
+  @@id([imageId, index])
+}
+
 // Moderation state for visitor-submitted testimonials. Only APPROVED rows are
 // ever returned by the public query.
 enum TestimonialStatus {

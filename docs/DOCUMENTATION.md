@@ -91,6 +91,9 @@ backend/
 - **Images (REST, not GraphQL):** `routes/images.ts` handles multipart upload with
   multer and serves images back with the stored `mimeType`. Images are stored as
   Postgres `bytea` in the `Image` table so the whole site state lives in one DB.
+  Files over 2MB arrive in pieces (`/images/uploads/...`) and live in `ImageChunk`
+  (their `Image.data` is empty). Every file is served 512KB at a time
+  (`lib/imageStorage.ts`): never load a whole file, Render has only 512MB of RAM.
   The router is mounted **before** `express.json` on its path — multer must read
   the multipart stream first.
 - **CORS:** `CORS_ORIGIN` env is a comma-separated origin list
@@ -345,6 +348,19 @@ contact-form Resend migration (see Change History).
 
 Newest first. One line per change set: date — what & why.
 
+- **2026-12-24**: **FinnyPi replaces NeoTec Digital in the work timeline.** New entry in
+  `lib/constants.ts` (California, United States; UI-focused bullets) with its logo in
+  `public/assets/company/finnypi.webp`, dated December 2023 - PRESENT. The NeoTec
+  CEO's testimonial is unchanged.
+- **2026-12-23**: **Large uploads no longer crash the backend.** A 50MB video sent in one request
+  peaked at about 1GB of memory (Prisma copies the bytes several times) and killed the 512MB Render
+  instance. Files over 2MB now upload in 2MB pieces with retries, a progress percentage and Cancel
+  (`lib/uploadImage.ts`, `lib/useMediaUpload.ts`, replaces `useVideoCompression.ts`), stored in the
+  new `ImageChunk` table: migration `20261223150000_image_chunks`, run `prisma migrate deploy`
+  before the backend, and the backend before the frontend. Serving reads 512KB at a time with at
+  most 3 reads in parallel, for older files too. Measured: 183MB peak for the upload, 221MB with 30
+  simultaneous viewers. Database errors in the image routes now return a 500 instead of stopping
+  the process. Unfinished uploads are deleted after a day, on the next completed upload.
 - **2026-12-23**: **Author replies to blog comments.** Logged in as admin, every comment has a Reply
   button on the post page and in the admin Comments tab (`components/blog/CommentReplyForm.tsx`).
   Replies are public, indented under the comment, with the Author badge. New nullable
